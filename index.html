@@ -11,15 +11,17 @@
 body{font-family:system-ui;background:linear-gradient(180deg,#0a0e1a 0%,#111 100%);color:#fff;font-size:16px;padding:12px;min-height:100vh}
 h1{font-size:20px;letter-spacing:-0.5px;margin-bottom:4px}
 .updated{font-size:12px;color:#8af;margin-bottom:10px}
-.btnRow{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.btnRow{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
 .btn{background:#223;color:#8af;border:1px solid #445;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer}
 .btn:active{background:#334}
+.btn.active{background:#2a3550;color:#fff;border-color:#556}
 .tabs{display:flex;gap:4px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px}
 .tab{background:#1a2030;color:#888;border:1px solid #334;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
 .tab.active{background:#2a3550;color:#fff;border-color:#556}
 .tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th{color:#8af;text-align:left;padding:8px 6px;border-bottom:1px solid #334;position:sticky;top:0;background:#0a0e1a;font-size:11px;text-transform:uppercase;letter-spacing:0.5px}
+th{color:#8af;text-align:left;padding:8px 6px;border-bottom:1px solid #334;position:sticky;top:0;background:#0a0e1a;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;user-select:none;white-space:nowrap}
+th .arrow{font-size:10px;margin-left:2px}
 td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.05)}
 tr.myPlayer{background:rgba(100,150,255,0.08)}
 tr.myPlayer td:first-child{border-left:3px solid #6af}
@@ -73,6 +75,7 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 <div class="btnRow">
 <span class="btn" onclick="showSettings()">⚙️ Settings</span>
 <span class="btn" onclick="showRoster()">👥 My Roster</span>
+<span class="btn" id="mineBtn" onclick="toggleMine()">⭐ Mine</span>
 <span class="btn" onclick="loadAll()">↻ Refresh</span>
 </div>
 <input class="searchBar" id="search" placeholder="Search players..." oninput="renderTable()">
@@ -143,7 +146,6 @@ var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
 var CANOPY={"LAC":1,"LAR":1};
 var RETRACTABLE={"ARI":1,"ATL":1,"DAL":1,"HOU":1,"IND":1};
 var WX_MAX={qb:27,wr:22,te:18,rb:9};
-
 var DEFAULT_SCORE={passYd:4,passTd:4,int:-2,rushYd:1,rushTd:6,recvYd:1,recvTd:6,twoPt:2,fumble:-2,safety:2,xp:1,fg:3,fg40:3,fg50:5,defTd:6,defTo:2,def0:10,def7:7,def14:4,def21:1};
 
 var state={
@@ -157,6 +159,9 @@ superflex:localStorage.getItem("ffFlex")||"no",
 score:JSON.parse(localStorage.getItem("ffScore")||"null")||Object.assign({},DEFAULT_SCORE),
 weatherData:{},
 games:[],
+mineOnly:false,
+sortCol:"proj",
+sortDir:-1,
 loaded:false
 };
 
@@ -235,6 +240,32 @@ else if(pos==="TE")maxPct=WX_MAX.te;
 else if(pos==="RB")maxPct=WX_MAX.rb;
 else return 0;
 return (maxPct/100)*(sc/9);
+}
+
+function toggleMine(){
+state.mineOnly=!state.mineOnly;
+document.getElementById("mineBtn").classList.toggle("active",state.mineOnly);
+renderTable();
+}
+
+function sortCol(col){
+if(state.sortCol===col){
+state.sortDir*=-1;
+}else{
+state.sortCol=col;
+state.sortDir=-1;
+}
+renderTable();
+}
+
+function getSortVal(p,col){
+if(col==="name")return(p.first+" "+p.last).toLowerCase();
+if(col==="pos")return p.fp?p.fp[0]||"":p.pos;
+if(col==="team")return p.team;
+if(col==="proj")return state.projections[p.pid]?scorePlayer(state.projections[p.pid]):0;
+if(col==="avg")return function(){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}();
+if(col==="wx")return function(){var wdata=state.weatherData[p.team];if(!wdata||wdata.sc===0)return 0;return weatherAdjustPct(p.pos,wdata.sc);}();
+return 0;
 }
 
 async function loadAll(){
@@ -319,13 +350,11 @@ if(INDOOR[t])return;
 teamsToFetch.push(t);
 });
 if(!teamsToFetch.length)return data;
-
 var lats=[],lons=[];
 teamsToFetch.forEach(function(t){
 lats.push(S[t][0]);
 lons.push(S[t][1]);
 });
-
 var url="https://api.open-meteo.com/v1/forecast?latitude="+lats.join(";")+"&longitude="+lons.join(";")+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7";
 try{
 var results=await fetch(url).then(r=>r.json());
@@ -373,6 +402,7 @@ return{pid:pid,first:p.first_name,last:p.last_name,team:p.team,pos:p.position,fp
 
 var filtered=playerArr.filter(function(p){
 var name=(p.first+" "+p.last).toLowerCase();
+if(state.mineOnly&&state.roster.indexOf(p.first+" "+p.last)<0)return false;
 if(state.tab!=="All"){
 var fp=p.fp||[];
 if(state.tab==="D/ST"){if(fp.indexOf("DEF")<0&&fp.indexOf("D/ST")<0)return false;}
@@ -383,12 +413,33 @@ return true;
 });
 
 filtered.sort(function(a,b){
-var pa=state.projections[a.pid]?scorePlayer(state.projections[a.pid]):0;
-var pb=state.projections[b.pid]?scorePlayer(state.projections[b.pid]):0;
-return pb-pa;
+var isA=state.roster.indexOf(a.first+" "+a.last)>=0;
+var isB=state.roster.indexOf(b.first+" "+b.last)>=0;
+if(isA&&!isB)return -1;
+if(!isA&&isB)return 1;
+var va=getSortVal(a,state.sortCol);
+var vb=getSortVal(b,state.sortCol);
+if(typeof va==="string")return state.sortDir*va.localeCompare(vb);
+return state.sortDir*(va-vb);
 });
 
-var h='<table><tr><th>Player</th><th>Pos</th><th>Team</th><th>Proj</th><th>Season Avg</th><th>Wx Adj</th></tr>';
+var cols=[
+{key:"name",label:"Player"},
+{key:"pos",label:"Pos"},
+{key:"team",label:"Team"},
+{key:"proj",label:"Proj"},
+{key:"avg",label:"Avg"},
+{key:"wx",label:"Wx Adj"}
+];
+
+var h='<table><tr>';
+cols.forEach(function(c){
+var arrow="";
+if(state.sortCol===c.key)arrow='<span class="arrow">'+(state.sortDir===-1?"▼":"▲")+'</span>';
+h+='<th onclick="sortCol(\''+c.key+'\')">'+c.label+arrow+'</th>';
+});
+h+='</tr>';
+
 filtered.forEach(function(p){
 var name=p.first+" "+p.last;
 var isMine=state.roster.indexOf(name)>=0;
