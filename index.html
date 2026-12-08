@@ -480,8 +480,9 @@ state.projections[pid]=d.stats||d;
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
 
-// Load past 2 seasons in background
+// Load past 2 seasons in background (IIFE fix)
 for(var ps=season-1;ps>=season-2;ps--){
+(function(ps){
 var psCache="ffPastStats_"+ps+"_"+state.ppr+"_"+JSON.stringify(state.score);
 var psCached=null;
 try{psCached=JSON.parse(localStorage.getItem(psCache)||"null");}catch(e){}
@@ -492,8 +493,14 @@ fetchSeasonStats(ps,weeksInSeason(ps)).then(function(stats){
 state.pastSeasons[ps]=stats;
 try{localStorage.setItem(psCache,JSON.stringify(stats));}catch(e){}
 renderTable();
+if(document.getElementById("playerModal").classList.contains("show")){
+var m=document.getElementById("playerModalContent");
+var h2=m.querySelector("h2");
+if(h2)showPlayerModal(h2.textContent);
+}
 });
 }
+})(ps);
 }
 
 var sb;
