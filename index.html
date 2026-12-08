@@ -199,10 +199,10 @@ pts+=(s.fgm_40_49||0)*sc.fg40;
 pts+=(s.fgm_50p||0)*sc.fg50;
 pts+=(s.st_td||0)*sc.defTd;
 pts+=(s.st_ff||0)*sc.defTo;
-pts+=(s.pts_allow_0||0)*sc.def0;
-pts+=(s.pts_allow_7||0)*sc.def7;
-pts+=(s.pts_allow_14||0)*sc.def14;
-pts+=(s.pts_allow_21||0)*sc.def21;
+pts+=((s.pts_allow_0||0)+(s.pts_allow_1_6||0))*sc.def0;
+pts+=(s.pts_allow_7_13||0)*sc.def7;
+pts+=(s.pts_allow_14_20||0)*sc.def14;
+pts+=(s.pts_allow_21_27||0)*sc.def21;
 return pts;
 }
 
@@ -232,7 +232,7 @@ return sc;
 }
 
 function weatherAdjustPct(pos,sc){
-if(sc===0)return 0;
+if(!sc)return 0;
 var maxPct=0;
 if(pos==="QB")maxPct=WX_MAX.qb;
 else if(pos==="WR")maxPct=WX_MAX.wr;
@@ -240,6 +240,16 @@ else if(pos==="TE")maxPct=WX_MAX.te;
 else if(pos==="RB")maxPct=WX_MAX.rb;
 else return 0;
 return (maxPct/100)*(sc/9);
+}
+
+function addStat(pid,s){
+if(!pid)return;
+if(!state.seasonStats[pid])state.seasonStats[pid]={total:0,weeks:0};
+var pts=scorePlayer(s);
+if(pts!==0||s.rec>0||s.rush_yd>0||s.pass_yd>0){
+state.seasonStats[pid].total+=pts;
+state.seasonStats[pid].weeks++;
+}
 }
 
 function toggleMine(){
@@ -263,8 +273,8 @@ if(col==="name")return(p.first+" "+p.last).toLowerCase();
 if(col==="pos")return p.fp?p.fp[0]||"":p.pos;
 if(col==="team")return p.team;
 if(col==="proj")return state.projections[p.pid]?scorePlayer(state.projections[p.pid]):0;
-if(col==="avg")return function(){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}();
-if(col==="wx")return function(){var wdata=state.weatherData[p.team];if(!wdata||wdata.sc===0)return 0;return weatherAdjustPct(p.pos,wdata.sc);}();
+if(col==="avg"){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}
+if(col==="wx"){var wdata=state.weatherData[p.team];if(!wdata||!wdata.sc)return 0;return weatherAdjustPct(p.pos,wdata.sc);}
 return 0;
 }
 
@@ -277,9 +287,9 @@ var week=getWeek();
 var pc="ffPlayers_"+season;
 if(!localStorage.getItem(pc)){
 var pd=await fetch("https://api.sleeper.app/v1/players/nfl").then(r=>r.json());
-localStorage.setItem(pc,JSON.stringify(pd));
+try{localStorage.setItem(pc,JSON.stringify(pd));}catch(e){}
 }
-state.players=JSON.parse(localStorage.getItem(pc));
+state.players=JSON.parse(localStorage.getItem(pc)||"{}");
 
 var proj=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular").then(r=>r.json()).catch(()=>[]);
 state.projections={};
@@ -299,18 +309,19 @@ statsPromises.push(fetch("https://api.sleeper.com/stats/nfl/"+season+"/"+w+"?sea
 var allWeeks=await Promise.all(statsPromises);
 state.seasonStats={};
 allWeeks.forEach(function(weekData){
-if(!Array.isArray(weekData))return;
+if(Array.isArray(weekData)){
 weekData.forEach(function(entry){
 var pid=entry.player_id;
-if(!pid)return;
 var s=entry.stats||entry;
-if(!state.seasonStats[pid])state.seasonStats[pid]={total:0,weeks:0};
-var pts=scorePlayer(s);
-if(pts!==0||s.rec>0||s.rush_yd>0||s.pass_yd>0){
-state.seasonStats[pid].total+=pts;
-state.seasonStats[pid].weeks++;
-}
+addStat(pid,s);
 });
+}else if(typeof weekData==="object"&&weekData!==null){
+Object.keys(weekData).forEach(function(pid){
+var d=weekData[pid];
+var s=d.stats||d;
+addStat(pid,s);
+});
+}
 });
 
 var sb=await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week).then(r=>r.json()).catch(()=>({events:[]}));
@@ -507,7 +518,7 @@ if(!fp||state.players[fp].team!==team)return;
 var pl=state.players[fp];
 var pos=pl.fp?pl.fp.join("/"):pl.pos;
 var proj=state.projections[fp]?scorePlayer(state.projections[fp]):0;
-var wxPct=weatherAdjustPct(pos,wdata.sc);
+var wxPct=weatherAdjustPct(pos,wdata.sc||0);
 var adjProj=proj*(1-wxPct);
 h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+pos+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
 });
