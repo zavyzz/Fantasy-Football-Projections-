@@ -168,6 +168,7 @@ players:{},
 projections:{},
 seasonProjections:{},
 seasonStats:{},
+pastSeasons:{},
 prevSeasonStats:{},
 prevSeason:null,
 roster:JSON.parse(localStorage.getItem("ffRoster")||"[]"),
@@ -337,13 +338,12 @@ return store;
 
 async function fetchSeasonProjections(season){
 var totalWeeks=weeksInSeason(season);
-var promises=[];
-for(var w=1;w<=totalWeeks;w++){
-promises.push(fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular").then(r=>r.json()).catch(()=>[]));
-}
-var allWeeks=await Promise.all(promises);
 var store={};
-allWeeks.forEach(function(weekData){
+for(var w=1;w<=totalWeeks;w++){
+try{
+var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",10000);
+if(!r.ok)continue;
+var weekData=await r.json();
 if(Array.isArray(weekData)){
 weekData.forEach(function(entry){
 var pid=entry.player_id;
@@ -362,7 +362,9 @@ store[pid].total+=getProjPts(s);
 store[pid].weeks++;
 });
 }
-});
+}catch(e){}
+await new Promise(function(r){setTimeout(r,300);});
+}
 return store;
 }
 
@@ -477,6 +479,22 @@ state.projections[pid]=d.stats||d;
 
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
+
+// Load past 2 seasons in background
+for(var ps=season-1;ps>=season-2;ps--){
+var psCache="ffPastStats_"+ps+"_"+state.ppr+"_"+JSON.stringify(state.score);
+var psCached=null;
+try{psCached=JSON.parse(localStorage.getItem(psCache)||"null");}catch(e){}
+if(psCached){
+state.pastSeasons[ps]=psCached;
+}else{
+fetchSeasonStats(ps,weeksInSeason(ps)).then(function(stats){
+state.pastSeasons[ps]=stats;
+try{localStorage.setItem(psCache,JSON.stringify(stats));}catch(e){}
+renderTable();
+});
+}
+}
 
 var sb;
 try{
@@ -707,17 +725,13 @@ document.getElementById("playerModal").classList.add("show");
 }
 
 function getPastSeasonTotal(pid,season){
-if(state.prevSeason===season){
-var ps=state.prevSeasonStats[pid];
-if(ps)return ps.total.toFixed(0);
-}
+var ps=state.pastSeasons[season];
+if(ps){var d=ps[pid];if(d)return d.total.toFixed(0);}
 return"–";
 }
 function getPastSeasonAvg(pid,season){
-if(state.prevSeason===season){
-var ps=state.prevSeasonStats[pid];
-if(ps&&ps.weeks>0)return(ps.total/ps.weeks).toFixed(1);
-}
+var ps=state.pastSeasons[season];
+if(ps){var d=ps[pid];if(d&&d.weeks>0)return(d.total/d.weeks).toFixed(1);}
 return"–";
 }
 
