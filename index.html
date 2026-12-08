@@ -260,6 +260,16 @@ else return 0;
 return (maxPct/100)*(sc/9);
 }
 
+function getHourIdx(hh,target){
+var bestIdx=0,bestDiff=999999999;
+for(var i=0;i<hh.time.length;i++){
+var t=new Date(hh.time[i]+"Z");
+var diff=Math.abs(t-target);
+if(diff<bestDiff){bestDiff=diff;bestIdx=i;}
+}
+return bestIdx;
+}
+
 function addStat(store,pid,s){
 if(!pid)return;
 if(!store[pid])store[pid]={total:0,weeks:0};
@@ -407,43 +417,32 @@ state.projections[pid]=d.stats||d;
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
 
-// Schedule from Sleeper
-var schedule;
+// Schedule from ESPN (same as weather app)
+var sb;
 try{
-var schedR=await fetch("https://api.sleeper.app/schedule/nfl/regular/"+season);
-if(!schedR.ok)throw schedR.status;
-schedule=await schedR.json();
-}catch(e){schedule=[];}
+sb=await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week).then(r=>r.json());
+}catch(e){sb={events:[]};}
 
 state.games=[];
-function pushGame(g){
-if(parseInt(g.week)===week){
-var d;
-if(typeof g.date==="number"){
-d=new Date(g.date);
-}else{
-d=new Date(g.date+"T17:00:00");
-if(isNaN(d.getTime()))d=new Date(g.date);
-}
+var ev=sb.events||[];
+ev.forEach(function(e){
+var c=e.competitions[0];
+var ht="",at="";
+c.competitors.forEach(function(x){
+if(x.homeAway==="home")ht=x.team;
+if(x.homeAway==="away")at=x.team;
+});
 state.games.push({
-home:g.home,
-away:g.away,
-homeName:g.home,
-awayName:g.away,
-date:d,
-venue:VENUES[g.home]||""
+home:ht.abbreviation,
+away:at.abbreviation,
+homeName:ht.displayName,
+awayName:at.displayName,
+date:new Date(e.date),
+venue:c.venue?c.venue.fullName:""
 });
-}
-}
-if(Array.isArray(schedule)){
-schedule.forEach(pushGame);
-}else if(typeof schedule==="object"&&schedule){
-Object.keys(schedule).forEach(function(k){
-pushGame(schedule[k]);
 });
-}
 
-// Weather
+// Weather (one call per game, same as weather app)
 state.weatherData=await loadAllWeather();
 
 buildSeasonDropdown();
@@ -464,45 +463,32 @@ teamsToFetch.push(t);
 });
 if(!teamsToFetch.length)return data;
 
-// Batch in groups of 20 (open-meteo limit)
-var batches=[];
-for(var b=0;b<teamsToFetch.length;b+=20){
-batches.push(teamsToFetch.slice(b,b+20));
-}
+var today=new Date().toISOString().slice(0,10);
 
-for(var bi=0;bi<batches.length;bi++){
-var batch=batches[bi];
-var lats=[],lons=[];
-batch.forEach(function(t){
-lats.push(S[t][0]);
-lons.push(S[t][1]);
-});
-var url="https://api.open-meteo.com/v1/forecast?latitude="+lats.join(";")+"&longitude="+lons.join(";")+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=16";
-try{
-var results=await fetch(url).then(r=>r.json());
-if(!Array.isArray(results))results=[results];
-batch.forEach(function(t,i){
-if(!results[i]||!results[i].hourly)return;
+for(var i=0;i<teamsToFetch.length;i++){
+var t=teamsToFetch[i];
 var game=state.games.find(function(g){return g.home===t||g.away===t;});
-if(!game)return;
-var hh=results[i].hourly;
-var gameDateStr=game.date.toISOString().slice(0,10);
-var bestIdx=0,bestDiff=999999;
-for(var j=0;j<hh.time.length;j++){
-var diff=Math.abs(new Date(hh.time[j])-new Date(gameDateStr+"T12:00:00Z"));
-if(diff<bestDiff){bestDiff=diff;bestIdx=j;}
-}
-var temp=hh.temperature_2m[bestIdx]||0;
-var wd=hh.wind_speed_10m[bestIdx]||0;
-var wdDir=hh.wind_direction_10m[bestIdx]||0;
-var p=hh.precipitation_probability[bestIdx]||0;
-var wc=hh.weathercode[bestIdx]||0;
+if(!game)continue;
+var co=S[t];
+if(!co)continue;
+var ds=game.date.toISOString().slice(0,10);
+var api=ds<today?"/v1/archive/":"/v1/forecast/";
+var wu="https://api.open-meteo.com"+api+"?latitude="+co[0]+"&longitude="+co[1]+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date="+ds+"&end_date="+ds;
+try{
+var w=await fetch(wu).then(r=>r.json());
+var hh=w.hourly;
+if(!hh)continue;
+var idx=getHourIdx(hh,game.date);
+var temp=hh.temperature_2m[idx]||0;
+var wd=hh.wind_speed_10m[idx]||0;
+var wdDir=hh.wind_direction_10m[idx]||0;
+var p=hh.precipitation_probability[idx]||0;
+var wc=hh.weathercode[idx]||0;
 var isRet=!!RETRACTABLE[t];
 var isCanopy=!!CANOPY[t];
 var rs=isRet?roofStatus(temp,wd,p):"";
 var sc=(isRet&&rs==="closed")?0:weatherScore(temp,wd,p);
 data[t]={temp:temp,wd:wd,wdDir:wdDir,p:p,wc:wc,rs:rs,sc:sc,isRet:isRet,isCanopy:isCanopy,game:game};
-});
 }catch(e){}
 }
 return data;
@@ -624,7 +610,7 @@ else if(wdata.isCanopy)cl="canopy";
 else cl=wdata.sc>=5?"bad":wdata.sc>=3?"warn":"ok";
 h+='<div class="gameCard '+cl+'">';
 h+='<span class="gTeam">'+team+'</span> <span class="gOpp">at '+opp+' · '+ko+'</span>';
-h+='<div class="gVenue">📍 '+(VENUES[team]||'')+'</div>';
+h+='<div class="gVenue">📍 '+(g.venue||VENUES[team]||'')+'</div>';
 h+='<div class="gWx">🌡 '+Math.round(wdata.temp)+'°F · 💨 '+Math.round(wdata.wd)+' mph'+windLabel(wdata.wd,wdata.wdDir,team)+' · 🌧 '+wdata.p+'%</div>';
 if(wdata.isRet)h+='<div class="gRoof">Roof likely '+(wdata.rs==="closed"?"closed":"open")+'</div>';
 if(wdata.isCanopy)h+='<div class="gRoof">Canopy – rain blocked, wind applies</div>';
