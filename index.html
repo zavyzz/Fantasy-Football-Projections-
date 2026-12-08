@@ -26,18 +26,20 @@ th .arrow{font-size:10px;margin-left:2px}
 td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.05)}
 tr.myPlayer{background:rgba(100,150,255,0.08)}
 tr.myPlayer td:first-child{border-left:3px solid #6af}
-.pName{font-weight:600;white-space:nowrap}
+.pName{font-weight:600;white-space:nowrap;cursor:pointer;color:#8af}
+.pName:active{color:#fff}
 .pTeam{color:#888;font-size:12px}
 .pPos{color:#fa0;font-size:11px;font-weight:700}
 .proj{color:#4f4}
 .actual{color:#fc3}
 .wxAdj{color:#f66}
 .prevSeason{color:#88f}
+.seasonProj{color:#f8f}
 .searchBar{width:100%;background:#1a2030;border:1px solid #334;border-radius:6px;padding:10px 14px;color:#fff;font-size:16px;margin-bottom:10px;box-sizing:border-box}
 .searchBar::placeholder{color:#556}
 .modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:100;align-items:center;justify-content:center;padding:20px}
 .modal.show{display:flex}
-.modalBox{background:#1a2030;border:1px solid #334;border-radius:12px;padding:20px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto}
+.modalBox{background:#1a2030;border:1px solid #334;border-radius:12px;padding:20px;width:100%;max-width:420px;max-height:85vh;overflow-y:auto}
 .modalBox h2{font-size:18px;margin-bottom:12px}
 .modalBox h3{font-size:14px;color:#8af;margin:16px 0 8px;text-transform:uppercase;letter-spacing:0.5px}
 .modalBox label{display:block;font-size:13px;color:#888;margin:8px 0 4px}
@@ -70,6 +72,11 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 .ret{border-left:4px solid #88f}
 .canopy{border-left:4px solid #aa8}
 .legend{font-size:11px;color:#666;margin-top:6px;text-align:center}
+.playerModal .pmRow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #223;font-size:14px}
+.playerModal .pmRow .pmLabel{color:#888}
+.playerModal .pmRow .pmVal{font-weight:600}
+.playerModal .pmSec{margin-top:16px;padding-top:12px;border-top:1px solid #334}
+.playerModal .pmSec h4{font-size:13px;color:#8af;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.5px}
 </style>
 </head>
 <body>
@@ -139,6 +146,10 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 </div>
 </div>
 
+<div class="modal" id="playerModal">
+<div class="modalBox playerModal" id="playerModalContent"></div>
+</div>
+
 <script>
 var POSITIONS=["All","QB","RB","WR","TE","D/ST","K"];
 var S={"ARI":[33.53,-112.26],"ATL":[33.76,-84.39],"BAL":[39.28,-76.62],"BUF":[42.96,-78.74],"CAR":[35.23,-80.85],"CHI":[41.86,-87.62],"CIN":[39.10,-84.51],"CLE":[41.50,-81.68],"DAL":[32.7478,-97.0928],"DEN":[39.74,-104.99],"DET":[42.34,-83.05],"GB":[43.07,-89.48],"HOU":[29.76,-95.38],"IND":[39.76,-86.16],"JAX":[30.32,-81.66],"KC":[39.12,-94.52],"LAC":[33.95,-118.34],"LAR":[33.95,-118.34],"MIA":[25.96,-80.24],"MIN":[44.98,-93.26],"NE":[42.09,-71.26],"TEN":[36.17,-86.78],"NYG":[40.81,-74.07],"NYJ":[40.81,-74.07],"PHI":[39.90,-75.25],"PIT":[40.45,-79.99],"SEA":[47.60,-122.33],"SF":[37.40,-121.97],"TB":[27.98,-82.41],"LV":[36.09,-115.18],"WAS":[38.9078,-76.8644]};
@@ -154,6 +165,7 @@ var state={
 tab:"All",
 players:{},
 projections:{},
+seasonProjections:{},
 seasonStats:{},
 prevSeasonStats:{},
 prevSeason:null,
@@ -224,8 +236,7 @@ pts+=(s.pts_allow_21_27||0)*sc.def21;
 return pts;
 }
 
-function getProjPts(pid){
-var s=state.projections[pid];
+function getProjPts(s){
 if(!s)return 0;
 if(state.ppr===1)return s.pts_ppr||scorePlayer(s);
 if(state.ppr===0.5)return s.pts_half_ppr||scorePlayer(s);
@@ -315,6 +326,37 @@ addStat(store,pid,s);
 return store;
 }
 
+async function fetchSeasonProjections(season){
+var totalWeeks=weeksInSeason(season);
+var promises=[];
+for(var w=1;w<=totalWeeks;w++){
+promises.push(fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular").then(r=>r.json()).catch(()=>[]));
+}
+var allWeeks=await Promise.all(promises);
+var store={};
+allWeeks.forEach(function(weekData){
+if(Array.isArray(weekData)){
+weekData.forEach(function(entry){
+var pid=entry.player_id;
+if(!pid)return;
+var s=entry.stats||entry;
+if(!store[pid])store[pid]={total:0,weeks:0};
+store[pid].total+=getProjPts(s);
+store[pid].weeks++;
+});
+}else if(typeof weekData==="object"&&weekData!==null){
+Object.keys(weekData).forEach(function(pid){
+var d=weekData[pid];
+var s=d.stats||d;
+if(!store[pid])store[pid]={total:0,weeks:0};
+store[pid].total+=getProjPts(s);
+store[pid].weeks++;
+});
+}
+});
+return store;
+}
+
 function getCacheKey(season){
 return"ffPrevStats_"+season+"_"+state.ppr+"_"+JSON.stringify(state.score);
 }
@@ -371,7 +413,8 @@ function getSortVal(p,col){
 if(col==="name")return(p.first+" "+p.last).toLowerCase();
 if(col==="pos")return p.fp?p.fp[0]||"":p.pos;
 if(col==="team")return p.team;
-if(col==="proj")return getProjPts(p.pid);
+if(col==="proj")return getProjPts(state.projections[p.pid]);
+if(col==="sproj"){var sp=state.seasonProjections[p.pid];return sp?sp.total:0;}
 if(col==="avg"){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}
 if(col==="prev"){var ps=state.prevSeasonStats[p.pid];return ps&&ps.weeks>0?(ps.total/ps.weeks):0;}
 if(col==="wx"){var wdata=state.weatherData[p.team];if(!wdata||!wdata.sc)return 0;return weatherAdjustPct(p.pos,wdata.sc);}
@@ -423,6 +466,17 @@ state.projections[pid]=d.stats||d;
 
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
+
+document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season projections...</div>';
+var spCache="ffSeasonProj_"+season+"_"+state.ppr;
+var spCached=null;
+try{spCached=JSON.parse(localStorage.getItem(spCache)||"null");}catch(e){}
+if(spCached){
+state.seasonProjections=spCached;
+}else{
+state.seasonProjections=await fetchSeasonProjections(season);
+try{localStorage.setItem(spCache,JSON.stringify(state.seasonProjections));}catch(e){}
+}
 
 var sb;
 try{
@@ -544,10 +598,11 @@ var cols=[
 {key:"name",label:"Player"},
 {key:"pos",label:"Pos"},
 {key:"team",label:"Team"},
-{key:"proj",label:"Proj"},
+{key:"proj",label:"Wk Proj"},
+{key:"sproj",label:"S Proj"},
 {key:"avg",label:"Avg"}
 ];
-if(state.prevSeason)cols.push({key:"prev",label:state.prevSeason});
+if(state.prevSeason)cols.push({key:"prev",label:state.prevSeason+" Avg"});
 cols.push({key:"wx",label:"Wx Adj"});
 
 var h='<table><tr>';
@@ -561,7 +616,9 @@ h+='</tr>';
 filtered.forEach(function(p){
 var name=p.first+" "+p.last;
 var isMine=state.roster.indexOf(name)>=0;
-var proj=getProjPts(p.pid);
+var proj=getProjPts(state.projections[p.pid]);
+var sp=state.seasonProjections[p.pid];
+var seasonProj=sp?sp.total:0;
 var ss=state.seasonStats[p.pid];
 var seasonAvg=ss&&ss.weeks>0?(ss.total/ss.weeks):0;
 var ps=state.prevSeasonStats[p.pid];
@@ -573,10 +630,11 @@ wxPct=weatherAdjustPct(p.pos,wdata.sc);
 }
 var adjProj=proj*(1-wxPct);
 h+='<tr class="'+(isMine?"myPlayer":"")+'">';
-h+='<td class="pName">'+name+'</td>';
+h+='<td class="pName" onclick="showPlayerModal(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</td>';
 h+='<td class="pPos">'+(p.fp?p.fp.join("/"):p.pos)+'</td>';
 h+='<td class="pTeam">'+p.team+'</td>';
 h+='<td class="proj">'+proj.toFixed(1)+'</td>';
+h+='<td class="seasonProj">'+(seasonProj?seasonProj.toFixed(0):"–")+'</td>';
 h+='<td class="actual">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</td>';
 if(state.prevSeason)h+='<td class="prevSeason">'+(prevAvg?prevAvg.toFixed(1):"–")+'</td>';
 h+='<td class="wxAdj">'+(wxPct>0?adjProj.toFixed(1):"–")+'</td>';
@@ -584,6 +642,69 @@ h+='</tr>';
 });
 h+='</table>';
 document.getElementById("tableWrap").innerHTML=h;
+}
+
+function showPlayerModal(name){
+var pid=null;
+Object.keys(state.players).forEach(function(p){
+var pl=state.players[p];
+if(pl&&(pl.first_name+" "+pl.last_name)===name)pid=p;
+});
+if(!pid)return;
+var pl=state.players[pid];
+var pos=pl.fantasy_positions?pl.fantasy_positions.join("/"):pl.position;
+var team=pl.team;
+
+var proj=getProjPts(state.projections[pid]);
+var sp=state.seasonProjections[pid];
+var seasonProj=sp?sp.total:0;
+var ss=state.seasonStats[pid];
+var seasonTotal=ss?ss.total:0;
+var seasonWeeks=ss?ss.weeks:0;
+var seasonAvg=ss&&ss.weeks>0?(ss.total/ss.weeks):0;
+
+var curSeason=getSeason();
+var prev1=curSeason-1;
+var prev2=curSeason-2;
+
+var h='<button class="closeBtn" onclick="hideModals()">×</button>';
+h+='<h2>'+name+'</h2>';
+h+='<div style="color:#888;font-size:13px;margin-bottom:12px">'+pos+' · '+team+'</div>';
+
+h+='<div class="pmSec"><h4>📅 This Season ('+curSeason+')</h4>';
+h+='<div class="pmRow"><span class="pmLabel">Week '+getWeek()+' Projection</span><span class="pmVal" style="color:#4f4">'+proj.toFixed(1)+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Actual Total ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonTotal?seasonTotal.toFixed(0):"–")+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
+h+='</div>';
+
+h+='<div class="pmSec"><h4>📅 '+prev1+'</h4>';
+h+='<div class="pmRow"><span class="pmLabel">Season Total</span><span class="pmVal" style="color:#88f">'+getSeasonTotal(pid,prev1)+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#88f">'+getSeasonAvg(pid,prev1)+'</span></div>';
+h+='</div>';
+
+h+='<div class="pmSec"><h4>📅 '+prev2+'</h4>';
+h+='<div class="pmRow"><span class="pmLabel">Season Total</span><span class="pmVal" style="color:#88f">'+getSeasonTotal(pid,prev2)+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#88f">'+getSeasonAvg(pid,prev2)+'</span></div>';
+h+='</div>';
+
+document.getElementById("playerModalContent").innerHTML=h;
+document.getElementById("playerModal").classList.add("show");
+}
+
+function getSeasonTotal(pid,season){
+var ss=state.seasonStats[pid];
+if(season===getSeason()&&ss)return ss.total.toFixed(0);
+var ps=state.prevSeasonStats[pid];
+if(state.prevSeason===season&&ps)return ps.total.toFixed(0);
+return"–";
+}
+function getSeasonAvg(pid,season){
+var ss=state.seasonStats[pid];
+if(season===getSeason()&&ss&&ss.weeks>0)return(ss.total/ss.weeks).toFixed(1);
+var ps=state.prevSeasonStats[pid];
+if(state.prevSeason===season&&ps&&ps.weeks>0)return(ps.total/ps.weeks).toFixed(1);
+return"–";
 }
 
 function renderMyGames(){
@@ -628,7 +749,7 @@ return pl&&pl.active&&pl.team&&(pl.first_name+" "+pl.last_name)===rn;
 if(!fp||state.players[fp].team!==team)return;
 var pl=state.players[fp];
 var pos=pl.fp?pl.fp.join("/"):pl.pos;
-var proj=getProjPts(fp);
+var proj=getProjPts(state.projections[fp]);
 var wxPct=weatherAdjustPct(pos,wdata.sc||0);
 var adjProj=proj*(1-wxPct);
 h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+pos+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
@@ -657,109 +778,4 @@ document.getElementById("scXp").value=s.xp;
 document.getElementById("scFg").value=s.fg;
 document.getElementById("scFg40").value=s.fg40;
 document.getElementById("scFg50").value=s.fg50;
-document.getElementById("scDefTd").value=s.defTd;
-document.getElementById("scDefTo").value=s.defTo;
-document.getElementById("scDef0").value=s.def0;
-document.getElementById("scDef7").value=s.def7;
-document.getElementById("scDef14").value=s.def14;
-document.getElementById("scDef21").value=s.def21;
-document.getElementById("settingsModal").classList.add("show");
-}
-
-function saveSettings(){
-state.ppr=parseFloat(document.getElementById("pprSelect").value);
-state.superflex=document.getElementById("flexSelect").value;
-state.score={
-passYd:parseFloat(document.getElementById("scPassYd").value)||DEFAULT_SCORE.passYd,
-passTd:parseFloat(document.getElementById("scPassTd").value)||DEFAULT_SCORE.passTd,
-int:parseFloat(document.getElementById("scInt").value)||DEFAULT_SCORE.int,
-rushYd:parseFloat(document.getElementById("scRushYd").value)||DEFAULT_SCORE.rushYd,
-rushTd:parseFloat(document.getElementById("scRushTd").value)||DEFAULT_SCORE.rushTd,
-recvYd:parseFloat(document.getElementById("scRecvYd").value)||DEFAULT_SCORE.recvYd,
-recvTd:parseFloat(document.getElementById("scRecvTd").value)||DEFAULT_SCORE.recvTd,
-twoPt:parseFloat(document.getElementById("scTwoPt").value)||DEFAULT_SCORE.twoPt,
-fumble:parseFloat(document.getElementById("scFumble").value)||DEFAULT_SCORE.fumble,
-safety:parseFloat(document.getElementById("scSafety").value)||DEFAULT_SCORE.safety,
-xp:parseFloat(document.getElementById("scXp").value)||DEFAULT_SCORE.xp,
-fg:parseFloat(document.getElementById("scFg").value)||DEFAULT_SCORE.fg,
-fg40:parseFloat(document.getElementById("scFg40").value)||DEFAULT_SCORE.fg40,
-fg50:parseFloat(document.getElementById("scFg50").value)||DEFAULT_SCORE.fg50,
-defTd:parseFloat(document.getElementById("scDefTd").value)||DEFAULT_SCORE.defTd,
-defTo:parseFloat(document.getElementById("scDefTo").value)||DEFAULT_SCORE.defTo,
-def0:parseFloat(document.getElementById("scDef0").value)||DEFAULT_SCORE.def0,
-def7:parseFloat(document.getElementById("scDef7").value)||DEFAULT_SCORE.def7,
-def14:parseFloat(document.getElementById("scDef14").value)||DEFAULT_SCORE.def14,
-def21:parseFloat(document.getElementById("scDef21").value)||DEFAULT_SCORE.def21
-};
-localStorage.setItem("ffPPR",state.ppr);
-localStorage.setItem("ffFlex",state.superflex);
-localStorage.setItem("ffScore",JSON.stringify(state.score));
-hideModals();
-loadAll();
-}
-
-function resetScoring(){
-state.score=Object.assign({},DEFAULT_SCORE);
-localStorage.setItem("ffScore",JSON.stringify(state.score));
-showSettings();
-}
-
-function showRoster(){
-renderRosterList();
-document.getElementById("rosterModal").classList.add("show");
-}
-function renderRosterList(){
-var h="";
-state.roster.forEach(function(name,i){
-h+='<div class="rosterItem"><span>'+name+'</span><button onclick="removeRoster('+i+')">×</button></div>';
-});
-document.getElementById("rosterList").innerHTML=h||'<div style="color:#556;font-size:13px">No players added. Type a name above.</div>';
-}
-function addRoster(name){
-if(state.roster.indexOf(name)<0){
-state.roster.push(name);
-localStorage.setItem("ffRoster",JSON.stringify(state.roster));
-renderRosterList();
-renderTable();
-renderMyGames();
-}
-document.getElementById("rosterInput").value="";
-document.getElementById("rosterSuggest").innerHTML="";
-}
-function removeRoster(i){
-state.roster.splice(i,1);
-localStorage.setItem("ffRoster",JSON.stringify(state.roster));
-renderRosterList();
-renderTable();
-renderMyGames();
-}
-function rosterAutocomplete(){
-var v=document.getElementById("rosterInput").value.toLowerCase();
-if(v.length<2){document.getElementById("rosterSuggest").innerHTML="";return;}
-var matches=Object.keys(state.players).filter(function(pid){
-if(!state.players[pid].active||!state.players[pid].team)return false;
-return(state.players[pid].first_name+" "+state.players[pid].last_name).toLowerCase().indexOf(v)>=0;
-}).slice(0,5).map(function(pid){
-var p=state.players[pid];
-return p.first_name+" "+p.last_name;
-});
-var h="";
-matches.forEach(function(name){
-h+='<div style="padding:4px 0;cursor:pointer" onclick="addRoster(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</div>';
-});
-document.getElementById("rosterSuggest").innerHTML=h;
-}
-
-function hideModals(){
-document.getElementById("settingsModal").classList.remove("show");
-document.getElementById("rosterModal").classList.remove("show");
-}
-document.querySelectorAll(".modal").forEach(function(m){
-m.addEventListener("click",function(e){if(e.target===m)hideModals();});
-});
-
-buildSeasonDropdown();
-loadAll();
-</script>
-</body>
-</html>   
+document   
