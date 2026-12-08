@@ -366,7 +366,7 @@ var pc="ffPlayers_"+season;
 var pd=null;
 try{pd=JSON.parse(localStorage.getItem(pc)||"null");}catch(e){}
 if(!pd||!Object.keys(pd).length){
-pd=await fetch("https://api.sleeper.app/v1/players/nfl").then(r=>r.json());
+pd=await fetch("https://api.sleeper.app/v1/players/nfl?active=true").then(r=>r.json());
 try{localStorage.setItem(pc,JSON.stringify(pd));}catch(e){}
 }
 state.players=pd;
@@ -468,7 +468,7 @@ function setTab(t){state.tab=t;renderTabs();renderTable();}
 function renderTable(){
 var search=(document.getElementById("search").value||"").toLowerCase();
 var playerArr=Object.keys(state.players).filter(function(pid){
-return state.players[pid].active;
+return state.players[pid].active&&state.players[pid].team;
 }).map(function(pid){
 var p=state.players[pid];
 return{pid:pid,first:p.first_name,last:p.last_name,team:p.team,pos:p.position,fp:p.fantasy_positions||[]};
@@ -550,7 +550,7 @@ var shown={};
 state.roster.forEach(function(name){
 var found=Object.keys(state.players).find(function(pid){
 var p=state.players[pid];
-return p&&p.active&&(p.first_name+" "+p.last_name)===name;
+return p&&p.active&&p.team&&(p.first_name+" "+p.last_name)===name;
 });
 if(!found)return;
 var p=state.players[found];
@@ -579,7 +579,7 @@ h+='<div class="gPlayers">';
 state.roster.forEach(function(rn){
 var fp=Object.keys(state.players).find(function(pid){
 var pl=state.players[pid];
-return pl&&pl.active&&(pl.first_name+" "+pl.last_name)===rn;
+return pl&&pl.active&&pl.team&&(pl.first_name+" "+pl.last_name)===rn;
 });
 if(!fp||state.players[fp].team!==team)return;
 var pl=state.players[fp];
@@ -693,8 +693,8 @@ function rosterAutocomplete(){
 var v=document.getElementById("rosterInput").value.toLowerCase();
 if(v.length<2){document.getElementById("rosterSuggest").innerHTML="";return;}
 var matches=Object.keys(state.players).filter(function(pid){
-if(!state.players[pid].active)return false;
-return state.players[pid]&&(state.players[pid].first_name+" "+state.players[pid].last_name).toLowerCase().indexOf(v)>=0;
+if(!state.players[pid].active||!state.players[pid].team)return false;
+return(state.players[pid].first_name+" "+state.players[pid].last_name).toLowerCase().indexOf(v)>=0;
 }).slice(0,5).map(function(pid){
 var p=state.players[pid];
 return p.first_name+" "+p.last_name;
