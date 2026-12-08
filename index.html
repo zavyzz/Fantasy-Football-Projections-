@@ -1,7 +1,717 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FF Projections</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+body{font-family:system-ui;background:linear-gradient(180deg,#0a0e1a 0%,#111 100%);color:#fff;font-size:16px;padding:12px;min-height:100vh}
+h1{font-size:20px;letter-spacing:-0.5px;margin-bottom:4px}
+.updated{font-size:12px;color:#8af;margin-bottom:10px}
+.btnRow{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.btn{background:#223;color:#8af;border:1px solid #445;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer}
+.btn:active{background:#334}
+.btn.active{background:#2a3550;color:#fff;border-color:#556}
+.seasonSel{background:#1a2030;color:#fff;border:1px solid #334;border-radius:6px;padding:8px 12px;font-size:14px}
+.tabs{display:flex;gap:4px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px}
+.tab{background:#1a2030;color:#888;border:1px solid #334;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tab.active{background:#2a3550;color:#fff;border-color:#556}
+.tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:#8af;text-align:left;padding:8px 6px;border-bottom:1px solid #334;position:sticky;top:0;background:#0a0e1a;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;user-select:none;white-space:nowrap}
+th .arrow{font-size:10px;margin-left:2px}
+td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.05)}
+tr.myPlayer{background:rgba(100,150,255,0.08)}
+tr.myPlayer td:first-child{border-left:3px solid #6af}
+.pName{font-weight:600;white-space:nowrap}
+.pTeam{color:#888;font-size:12px}
+.pPos{color:#fa0;font-size:11px;font-weight:700}
+.proj{color:#4f4}
+.actual{color:#fc3}
+.wxAdj{color:#f66}
+.prevSeason{color:#88f}
+.searchBar{width:100%;background:#1a2030;border:1px solid #334;border-radius:6px;padding:10px 14px;color:#fff;font-size:16px;margin-bottom:10px;box-sizing:border-box}
+.searchBar::placeholder{color:#556}
+.modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:100;align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modalBox{background:#1a2030;border:1px solid #334;border-radius:12px;padding:20px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto}
+.modalBox h2{font-size:18px;margin-bottom:12px}
+.modalBox h3{font-size:14px;color:#8af;margin:16px 0 8px;text-transform:uppercase;letter-spacing:0.5px}
+.modalBox label{display:block;font-size:13px;color:#888;margin:8px 0 4px}
+.modalBox select,.modalBox input{width:100%;background:#0a0e1a;border:1px solid #334;border-radius:6px;padding:8px 10px;color:#fff;font-size:14px;box-sizing:border-box}
+.scoreRow{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+.scoreRow label{flex:1;font-size:13px;color:#aaa;margin:0}
+.scoreRow input{width:70px;text-align:center}
+.rosterList{margin-top:12px}
+.rosterItem{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #223}
+.rosterItem span{font-size:14px}
+.rosterItem button{background:none;border:none;color:#f44;font-size:18px;cursor:pointer;padding:0 6px}
+.closeBtn{float:right;background:none;border:none;color:#888;font-size:22px;cursor:pointer}
+.loading{text-align:center;color:#888;padding:40px;font-size:14px}
+.sectionTitle{color:#888;font-size:14px;margin:24px 0 10px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.gameCard{background:rgba(45,55,75,0.85);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px;margin:10px 0;font-size:14px;line-height:1.6}
+.gameCard .gTeam{font-weight:700;font-size:15px}
+.gameCard .gOpp{color:#888;font-size:13px}
+.gameCard .gWx{color:#8cf;margin-top:6px}
+.gameCard .gRoof{color:#88f;font-size:13px;margin-top:4px}
+.gameCard .gPlayers{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1)}
+.gameCard .gPlayer{font-size:13px;padding:3px 0}
+.gameCard .gPlayer .gpName{font-weight:600}
+.gameCard .gPlayer .gpProj{color:#4f4;float:right}
+.gameCard .gPlayer .gpAdj{color:#f66;font-size:12px}
+.bad{border-left:4px solid #f44}
+.warn{border-left:4px solid #fa0}
+.ok{border-left:4px solid #4a4}
+.dome{border-left:4px solid #888;opacity:0.7}
+.ret{border-left:4px solid #88f}
+.canopy{border-left:4px solid #aa8}
+.legend{font-size:11px;color:#666;margin-top:6px;text-align:center}
+</style>
+</head>
+<body>
+<h1>🏈 FF Projections</h1>
+<div class="updated" id="ts"></div>
+<div class="btnRow">
+<span class="btn" onclick="showSettings()">⚙️ Settings</span>
+<span class="btn" onclick="showRoster()">👥 My Roster</span>
+<span class="btn" id="mineBtn" onclick="toggleMine()">⭐ Mine</span>
+<span class="btn" onclick="loadAll()">↻ Refresh</span>
+<select class="seasonSel" id="seasonSel" onchange="changeSeason()">
+<option value="current">This Season</option>
+<option value="2025">2025</option>
+<option value="2024">2024</option>
+<option value="2023">2023</option>
+<option value="2022">2022</option>
+<option value="2021">2021</option>
+<option value="2020">2020</option>
+<option value="2019">2019</option>
+</select>
+</div>
+<input class="searchBar" id="search" placeholder="Search players..." oninput="renderTable()">
+<div class="tabs" id="tabs"></div>
+<div class="tableWrap" id="tableWrap"><div class="loading">Loading...</div></div>
+<div id="myGames"></div>
+
+<div class="modal" id="settingsModal">
+<div class="modalBox">
+<button class="closeBtn" onclick="hideModals()">×</button>
+<h2>⚙️ Settings</h2>
+<h3>League</h3>
+<label>PPR Scoring</label>
+<select id="pprSelect" onchange="saveSettings()">
+<option value="0">Standard (0 PPR)</option>
+<option value="0.5">Half PPR (0.5)</option>
+<option value="1">PPR (1.0)</option>
+<option value="2">Super PPR (2.0)</option>
+</select>
+<label>Superflex (QB in flex)</label>
+<select id="flexSelect" onchange="saveSettings()">
+<option value="no">No</option>
+<option value="yes">Yes</option>
+</select>
+<h3>Scoring</h3>
+<div class="scoreRow"><label>Pass Yd (pts/100)</label><input type="number" step="0.01" id="scPassYd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Pass TD</label><input type="number" step="0.5" id="scPassTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>INT (penalty)</label><input type="number" step="0.5" id="scInt" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Rush Yd (pts/100)</label><input type="number" step="0.01" id="scRushYd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Rush TD</label><input type="number" step="0.5" id="scRushTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Recv Yd (pts/100)</label><input type="number" step="0.01" id="scRecvYd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Recv TD</label><input type="number" step="0.5" id="scRecvTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>2PT Conv</label><input type="number" step="0.5" id="scTwoPt" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Fumble Lost</label><input type="number" step="0.5" id="scFumble" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Safety</label><input type="number" step="0.5" id="scSafety" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>XP Made</label><input type="number" step="0.5" id="scXp" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>FG (1–39)</label><input type="number" step="0.5" id="scFg" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>FG (40–49)</label><input type="number" step="0.5" id="scFg40" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>FG (50+)</label><input type="number" step="0.5" id="scFg50" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST TD</label><input type="number" step="0.5" id="scDefTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST TO</label><input type="number" step="0.5" id="scDefTo" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 0–6 pts</label><input type="number" step="0.5" id="scDef0" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 7–13 pts</label><input type="number" step="0.5" id="scDef7" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 14–20 pts</label><input type="number" step="0.5" id="scDef14" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 21–27 pts</label><input type="number" step="0.5" id="scDef21" onchange="saveSettings()"></div>
+<button class="btn" style="width:100%;margin-top:16px;text-align:center" onclick="resetScoring()">↺ Reset to Standard</button>
+</div>
+</div>
+
+<div class="modal" id="rosterModal">
+<div class="modalBox">
+<button class="closeBtn" onclick="hideModals()">×</button>
+<h2>👥 My Roster</h2>
+<input id="rosterInput" placeholder="Type player name..." oninput="rosterAutocomplete()" autocomplete="off">
+<div id="rosterSuggest" style="font-size:13px;color:#8af;margin-top:4px"></div>
+<div class="rosterList" id="rosterList"></div>
+</div>
+</div>
+
+<script>
+var POSITIONS=["All","QB","RB","WR","TE","D/ST","K"];
+var S={"ARI":[33.53,-112.26],"ATL":[33.76,-84.39],"BAL":[39.28,-76.62],"BUF":[42.96,-78.74],"CAR":[35.23,-80.85],"CHI":[41.86,-87.62],"CIN":[39.10,-84.51],"CLE":[41.50,-81.68],"DAL":[32.7478,-97.0928],"DEN":[39.74,-104.99],"DET":[42.34,-83.05],"GB":[43.07,-89.48],"HOU":[29.76,-95.38],"IND":[39.76,-86.16],"JAX":[30.32,-81.66],"KC":[39.12,-94.52],"LAC":[33.95,-118.34],"LAR":[33.95,-118.34],"MIA":[25.96,-80.24],"MIN":[44.98,-93.26],"NE":[42.09,-71.26],"TEN":[36.17,-86.78],"NYG":[40.81,-74.07],"NYJ":[40.81,-74.07],"PHI":[39.90,-75.25],"PIT":[40.45,-79.99],"SEA":[47.60,-122.33],"SF":[37.40,-121.97],"TB":[27.98,-82.41],"LV":[36.09,-115.18],"WAS":[38.9078,-76.8644]};
+var FIELD_AXIS={"ARI":135,"ATL":90,"BAL":112,"BUF":65,"CAR":132,"CHI":5,"CIN":135,"CLE":119,"DAL":70,"DEN":0,"DET":90,"GB":0,"HOU":5,"IND":20,"JAX":16,"KC":135,"LAC":10,"LAR":10,"MIA":90,"MIN":90,"NE":135,"TEN":156,"NYG":166,"NYJ":166,"PHI":10,"PIT":158,"SEA":0,"SF":151,"TB":0,"LV":0,"WAS":135};
+var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
+var CANOPY={"LAC":1,"LAR":1};
+var RETRACTABLE={"ARI":1,"ATL":1,"DAL":1,"HOU":1,"IND":1};
+var WX_MAX={qb:27,wr:22,te:18,rb:9};
+var DEFAULT_SCORE={passYd:4,passTd:4,int:-2,rushYd:1,rushTd:6,recvYd:1,recvTd:6,twoPt:2,fumble:-2,safety:2,xp:1,fg:3,fg40:3,fg50:5,defTd:6,defTo:2,def0:10,def7:7,def14:4,def21:1};
+
+var state={
+tab:"All",
+players:{},
+projections:{},
+seasonStats:{},
+prevSeasonStats:{},
+prevSeason:null,
+roster:JSON.parse(localStorage.getItem("ffRoster")||"[]"),
+ppr:parseFloat(localStorage.getItem("ffPPR")||"1"),
+superflex:localStorage.getItem("ffFlex")||"no",
+score:JSON.parse(localStorage.getItem("ffScore")||"null")||Object.assign({},DEFAULT_SCORE),
+weatherData:{},
+games:[],
+mineOnly:false,
+sortCol:"proj",
+sortDir:-1,
+loaded:false
+};
+
+function getSeason(){
+var d=new Date();
+return d.getMonth()>=8?d.getFullYear():d.getFullYear()-1;
+}
+function getWeek(){
+var season=getSeason();
+var start=new Date(season,8,7);
+var days=Math.floor((new Date()-start)/86400000);
+return Math.max(1,Math.min(18,Math.ceil(days/7)));
+}
+function weeksInSeason(year){
+if(year<=2020)return 16;
+if(year===2021)return 17;
+return 18;
+}
+
+function scorePlayer(s){
+var sc=state.score;
+var pts=0;
+pts+=(s.pass_yd||0)*(sc.passYd/100);
+pts+=(s.pass_td||0)*sc.passTd;
+pts+=(s.pass_int||0)*sc.int;
+pts+=(s.rush_yd||0)*(sc.rushYd/100);
+pts+=(s.rush_td||0)*sc.rushTd;
+pts+=(s.rec||0)*state.ppr;
+pts+=(s.rec_yd||0)*(sc.recvYd/100);
+pts+=(s.rec_td||0)*sc.recvTd;
+pts+=(s.fum_lost||0)*sc.fumble;
+pts+=(s.rush_2pt||0)*sc.twoPt;
+pts+=(s.rec_2pt||0)*sc.twoPt;
+pts+=(s.safe||0)*sc.safety;
+pts+=(s.xpm||0)*sc.xp;
+var fgmUnder40=(s.fgm||0)-(s.fgm_40_49||0)-(s.fgm_50p||0);
+if(fgmUnder40<0)fgmUnder40=0;
+pts+=fgmUnder40*sc.fg;
+pts+=(s.fgm_40_49||0)*sc.fg40;
+pts+=(s.fgm_50p||0)*sc.fg50;
+pts+=(s.st_td||0)*sc.defTd;
+pts+=(s.st_ff||0)*sc.defTo;
+pts+=((s.pts_allow_0||0)+(s.pts_allow_1_6||0))*sc.def0;
+pts+=(s.pts_allow_7_13||0)*sc.def7;
+pts+=(s.pts_allow_14_20||0)*sc.def14;
+pts+=(s.pts_allow_21_27||0)*sc.def21;
+return pts;
+}
+
+function windLabel(wd,wdDir,abbr){
+if(wd<5)return"";
+var axis=FIELD_AXIS[abbr];
+if(axis===undefined)return"";
+var diff=Math.abs(wdDir-axis);
+if(diff>180)diff=360-diff;
+var crossPct=Math.sin(diff*Math.PI/180)*100;
+if(crossPct>=70)return" cross";
+if(crossPct<=30)return" along";
+return" mixed";
+}
+
+function roofStatus(t,wd,p){
+if(t<40||wd>40||p>=50)return"closed";
+return"open";
+}
+
+function weatherScore(t,wd,p){
+var sc=0;
+if(t<20)sc+=3;else if(t<30)sc+=2;else if(t<40)sc+=1;
+if(wd>25)sc+=3;else if(wd>15)sc+=2;else if(wd>10)sc+=1;
+if(p>50)sc+=3;else if(p>30)sc+=2;else if(p>15)sc+=1;
+return sc;
+}
+
+function weatherAdjustPct(pos,sc){
+if(!sc)return 0;
+var maxPct=0;
+if(pos==="QB")maxPct=WX_MAX.qb;
+else if(pos==="WR")maxPct=WX_MAX.wr;
+else if(pos==="TE")maxPct=WX_MAX.te;
+else if(pos==="RB")maxPct=WX_MAX.rb;
+else return 0;
+return (maxPct/100)*(sc/9);
+}
+
+function addStat(store,pid,s){
+if(!pid)return;
+if(!store[pid])store[pid]={total:0,weeks:0};
+var pts=scorePlayer(s);
+if(pts!==0||s.rec>0||s.rush_yd>0||s.pass_yd>0){
+store[pid].total+=pts;
+store[pid].weeks++;
+}
+}
+
+async function fetchSeasonStats(season,weeks){
+var statsPromises=[];
+for(var w=1;w<=weeks;w++){
+statsPromises.push(fetch("https://api.sleeper.com/stats/nfl/"+season+"/"+w+"?season_type=regular").then(r=>r.json()).catch(()=>[]));
+}
+var allWeeks=await Promise.all(statsPromises);
+var store={};
+allWeeks.forEach(function(weekData){
+if(Array.isArray(weekData)){
+weekData.forEach(function(entry){
+var pid=entry.player_id;
+var s=entry.stats||entry;
+addStat(store,pid,s);
+});
+}else if(typeof weekData==="object"&&weekData!==null){
+Object.keys(weekData).forEach(function(pid){
+var d=weekData[pid];
+var s=d.stats||d;
+addStat(store,pid,s);
+});
+}
+});
+return store;
+}
+
+function getCacheKey(season){
+return"ffPrevStats_"+season+"_"+state.ppr+"_"+JSON.stringify(state.score);
+}
+
+function changeSeason(){
+var val=document.getElementById("seasonSel").value;
+if(val==="current"){
+state.prevSeason=null;
+state.prevSeasonStats={};
+renderTable();
+}else{
+var season=parseInt(val);
+var cached=getCacheKey(season);
+var cachedData=null;
+try{cachedData=localStorage.getItem(cached);}catch(e){}
+if(cachedData){
+try{
+state.prevSeason=season;
+state.prevSeasonStats=JSON.parse(cachedData);
+renderTable();
+}catch(e){
+cachedData=null;
+}
+}
+if(!cachedData){
+document.getElementById("tableWrap").innerHTML='<div class="loading">Loading '+season+' stats...</div>';
+fetchSeasonStats(season,weeksInSeason(season)).then(function(stats){
+state.prevSeason=season;
+state.prevSeasonStats=stats;
+try{localStorage.setItem(cached,JSON.stringify(stats));}catch(e){}
+renderTable();
+});
+}
+}
+}
+
+function toggleMine(){
+state.mineOnly=!state.mineOnly;
+document.getElementById("mineBtn").classList.toggle("active",state.mineOnly);
+renderTable();
+}
+
+function sortCol(col){
+if(state.sortCol===col){
+state.sortDir*=-1;
+}else{
+state.sortCol=col;
+state.sortDir=-1;
+}
+renderTable();
+}
+
+function getSortVal(p,col){
+if(col==="name")return(p.first+" "+p.last).toLowerCase();
+if(col==="pos")return p.fp?p.fp[0]||"":p.pos;
+if(col==="team")return p.team;
+if(col==="proj")return state.projections[p.pid]?scorePlayer(state.projections[p.pid]):0;
+if(col==="avg"){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}
+if(col==="prev"){var ps=state.prevSeasonStats[p.pid];return ps&&ps.weeks>0?(ps.total/ps.weeks):0;}
+if(col==="wx"){var wdata=state.weatherData[p.team];if(!wdata||!wdata.sc)return 0;return weatherAdjustPct(p.pos,wdata.sc);}
+return 0;
+}
+
+async function loadAll(){
+document.getElementById("tableWrap").innerHTML='<div class="loading">Loading...</div>';
+document.getElementById("myGames").innerHTML="";
+var season=getSeason();
+var week=getWeek();
+
 var pc="ffPlayers_"+season;
-var pd=JSON.parse(localStorage.getItem(pc)||"null");
-if(!pd){
+var pd=null;
+try{pd=JSON.parse(localStorage.getItem(pc)||"null");}catch(e){}
+if(!pd||!Object.keys(pd).length){
 pd=await fetch("https://api.sleeper.app/v1/players/nfl").then(r=>r.json());
 try{localStorage.setItem(pc,JSON.stringify(pd));}catch(e){}
 }
-state.players=pd;   
+state.players=pd;
+
+var proj=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular").then(r=>r.json()).catch(()=>[]);
+state.projections={};
+if(Array.isArray(proj)){
+proj.forEach(function(p){
+if(p.player_id)state.projections[p.player_id]=p.stats||p;
+});
+}else if(typeof proj==="object"){
+state.projections=proj;
+}
+
+document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
+state.seasonStats=await fetchSeasonStats(season,week);
+
+var sb=await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week).then(r=>r.json()).catch(()=>({events:[]}));
+var ev=sb.events||[];
+state.games=[];
+ev.forEach(function(e){
+var c=e.competitions[0];
+var ht="",at="";
+c.competitors.forEach(function(x){
+if(x.homeAway==="home")ht=x.team;
+if(x.homeAway==="away")at=x.team;
+});
+state.games.push({
+home:ht.abbreviation,
+away:at.abbreviation,
+homeName:ht.displayName,
+awayName:at.displayName,
+date:new Date(e.date),
+venue:c.venue?c.venue.fullName:""
+});
+});
+
+state.weatherData=await loadAllWeather();
+
+document.getElementById("ts").textContent="Week "+week+" · "+season+" · Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+renderTabs();
+renderTable();
+renderMyGames();
+state.loaded=true;
+}
+
+async function loadAllWeather(){
+var data={};
+var teamsToFetch=[];
+Object.keys(S).forEach(function(t){
+if(INDOOR[t])return;
+teamsToFetch.push(t);
+});
+if(!teamsToFetch.length)return data;
+var lats=[],lons=[];
+teamsToFetch.forEach(function(t){
+lats.push(S[t][0]);
+lons.push(S[t][1]);
+});
+var url="https://api.open-meteo.com/v1/forecast?latitude="+lats.join(";")+"&longitude="+lons.join(";")+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7";
+try{
+var results=await fetch(url).then(r=>r.json());
+if(!Array.isArray(results))results=[results];
+teamsToFetch.forEach(function(t,i){
+if(!results[i]||!results[i].hourly)return;
+var game=state.games.find(function(g){return g.home===t||g.away===t;});
+if(!game)return;
+var hh=results[i].hourly;
+var bestIdx=0,bestDiff=999999;
+for(var j=0;j<hh.time.length;j++){
+var diff=Math.abs(new Date(hh.time[j]+"Z")-game.date);
+if(diff<bestDiff){bestDiff=diff;bestIdx=j;}
+}
+var temp=hh.temperature_2m[bestIdx]||0;
+var wd=hh.wind_speed_10m[bestIdx]||0;
+var wdDir=hh.wind_direction_10m[bestIdx]||0;
+var p=hh.precipitation_probability[bestIdx]||0;
+var wc=hh.weathercode[bestIdx]||0;
+var isRet=!!RETRACTABLE[t];
+var isCanopy=!!CANOPY[t];
+var rs=isRet?roofStatus(temp,wd,p):"";
+var sc=(isRet&&rs==="closed")?0:weatherScore(temp,wd,p);
+data[t]={temp:temp,wd:wd,wdDir:wdDir,p:p,wc:wc,rs:rs,sc:sc,isRet:isRet,isCanopy:isCanopy,game:game};
+});
+}catch(e){}
+return data;
+}
+
+function renderTabs(){
+var h="";
+POSITIONS.forEach(function(p){
+h+='<div class="tab'+(state.tab===p?" active":"")+'" onclick="setTab(\''+p+'\')">'+p+'</div>';
+});
+document.getElementById("tabs").innerHTML=h;
+}
+function setTab(t){state.tab=t;renderTabs();renderTable();}
+
+function renderTable(){
+var search=(document.getElementById("search").value||"").toLowerCase();
+var playerArr=Object.keys(state.players).map(function(pid){
+var p=state.players[pid];
+return{pid:pid,first:p.first_name,last:p.last_name,team:p.team,pos:p.position,fp:p.fantasy_positions||[]};
+});
+
+var filtered=playerArr.filter(function(p){
+var name=(p.first+" "+p.last).toLowerCase();
+if(state.mineOnly&&state.roster.indexOf(p.first+" "+p.last)<0)return false;
+if(state.tab!=="All"){
+var fp=p.fp||[];
+if(state.tab==="D/ST"){if(fp.indexOf("DEF")<0&&fp.indexOf("D/ST")<0)return false;}
+else if(fp.indexOf(state.tab)<0)return false;
+}
+if(search&&name.indexOf(search)<0)return false;
+return true;
+});
+
+filtered.sort(function(a,b){
+var isA=state.roster.indexOf(a.first+" "+a.last)>=0;
+var isB=state.roster.indexOf(b.first+" "+b.last)>=0;
+if(isA&&!isB)return -1;
+if(!isA&&isB)return 1;
+var va=getSortVal(a,state.sortCol);
+var vb=getSortVal(b,state.sortCol);
+if(typeof va==="string")return state.sortDir*va.localeCompare(vb);
+return state.sortDir*(va-vb);
+});
+
+var cols=[
+{key:"name",label:"Player"},
+{key:"pos",label:"Pos"},
+{key:"team",label:"Team"},
+{key:"proj",label:"Proj"},
+{key:"avg",label:"Avg"}
+];
+if(state.prevSeason)cols.push({key:"prev",label:state.prevSeason});
+cols.push({key:"wx",label:"Wx Adj"});
+
+var h='<table><tr>';
+cols.forEach(function(c){
+var arrow="";
+if(state.sortCol===c.key)arrow='<span class="arrow">'+(state.sortDir===-1?"▼":"▲")+'</span>';
+h+='<th onclick="sortCol(\''+c.key+'\')">'+c.label+arrow+'</th>';
+});
+h+='</tr>';
+
+filtered.forEach(function(p){
+var name=p.first+" "+p.last;
+var isMine=state.roster.indexOf(name)>=0;
+var proj=state.projections[p.pid]?scorePlayer(state.projections[p.pid]):0;
+var ss=state.seasonStats[p.pid];
+var seasonAvg=ss&&ss.weeks>0?(ss.total/ss.weeks):0;
+var ps=state.prevSeasonStats[p.pid];
+var prevAvg=ps&&ps.weeks>0?(ps.total/ps.weeks):0;
+var wxPct=0;
+var wdata=state.weatherData[p.team];
+if(wdata&&wdata.sc>0){
+wxPct=weatherAdjustPct(p.pos,wdata.sc);
+}
+var adjProj=proj*(1-wxPct);
+h+='<tr class="'+(isMine?"myPlayer":"")+'">';
+h+='<td class="pName">'+name+'</td>';
+h+='<td class="pPos">'+(p.fp?p.fp.join("/"):p.pos)+'</td>';
+h+='<td class="pTeam">'+p.team+'</td>';
+h+='<td class="proj">'+proj.toFixed(1)+'</td>';
+h+='<td class="actual">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</td>';
+if(state.prevSeason)h+='<td class="prevSeason">'+(prevAvg?prevAvg.toFixed(1):"–")+'</td>';
+h+='<td class="wxAdj">'+(wxPct>0?"-"+(wxPct*100).toFixed(0)+"% → "+adjProj.toFixed(1):"–")+'</td>';
+h+='</tr>';
+});
+h+='</table>';
+document.getElementById("tableWrap").innerHTML=h;
+}
+
+function renderMyGames(){
+if(!state.roster.length){document.getElementById("myGames").innerHTML="";return;}
+var h='<div class="sectionTitle">🏟️ My Games – Weather</div>';
+var shown={};
+state.roster.forEach(function(name){
+var found=Object.keys(state.players).find(function(pid){
+var p=state.players[pid];
+return p&&(p.first_name+" "+p.last_name)===name;
+});
+if(!found)return;
+var p=state.players[found];
+var team=p.team;
+if(!team||shown[team])return;
+shown[team]=true;
+var wdata=state.weatherData[team];
+if(!wdata){
+h+='<div class="gameCard"><span class="gTeam">'+team+'</span> <span class="gOpp">– no game data</span></div>';
+return;
+}
+var g=wdata.game;
+var opp=g.home===team?g.awayName:g.homeName;
+var ko=g.date.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+var cl="";
+if(wdata.isRet&&wdata.rs==="closed")cl="ret";
+else if(wdata.isRet&&wdata.rs==="open")cl=wdata.sc>=5?"bad":wdata.sc>=3?"warn":"ok";
+else if(wdata.isCanopy)cl="canopy";
+else cl=wdata.sc>=5?"bad":wdata.sc>=3?"warn":"ok";
+h+='<div class="gameCard '+cl+'">';
+h+='<span class="gTeam">'+team+'</span> <span class="gOpp">at '+opp+' · '+ko+'</span>';
+h+='<div class="gWx">🌡 '+Math.round(wdata.temp)+'°F · 💨 '+Math.round(wdata.wd)+' mph'+windLabel(wdata.wd,wdata.wdDir,team)+' · 🌧 '+wdata.p+'%</div>';
+if(wdata.isRet)h+='<div class="gRoof">Roof likely '+(wdata.rs==="closed"?"closed":"open")+'</div>';
+if(wdata.isCanopy)h+='<div class="gRoof">Canopy – rain blocked, wind applies</div>';
+h+='<div class="gPlayers">';
+state.roster.forEach(function(rn){
+var fp=Object.keys(state.players).find(function(pid){
+var pl=state.players[pid];
+return pl&&(pl.first_name+" "+pl.last_name)===rn;
+});
+if(!fp||state.players[fp].team!==team)return;
+var pl=state.players[fp];
+var pos=pl.fp?pl.fp.join("/"):pl.pos;
+var proj=state.projections[fp]?scorePlayer(state.projections[fp]):0;
+var wxPct=weatherAdjustPct(pos,wdata.sc||0);
+var adjProj=proj*(1-wxPct);
+h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+pos+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
+});
+h+='</div></div>';
+});
+h+='<div class="legend">💨 cross = wind across the field (hardest) · along = down the field (easiest)</div>';
+document.getElementById("myGames").innerHTML=h;
+}
+
+function showSettings(){
+document.getElementById("pprSelect").value=state.ppr;
+document.getElementById("flexSelect").value=state.superflex;
+var s=state.score;
+document.getElementById("scPassYd").value=s.passYd;
+document.getElementById("scPassTd").value=s.passTd;
+document.getElementById("scInt").value=s.int;
+document.getElementById("scRushYd").value=s.rushYd;
+document.getElementById("scRushTd").value=s.rushTd;
+document.getElementById("scRecvYd").value=s.recvYd;
+document.getElementById("scRecvTd").value=s.recvTd;
+document.getElementById("scTwoPt").value=s.twoPt;
+document.getElementById("scFumble").value=s.fumble;
+document.getElementById("scSafety").value=s.safety;
+document.getElementById("scXp").value=s.xp;
+document.getElementById("scFg").value=s.fg;
+document.getElementById("scFg40").value=s.fg40;
+document.getElementById("scFg50").value=s.fg50;
+document.getElementById("scDefTd").value=s.defTd;
+document.getElementById("scDefTo").value=s.defTo;
+document.getElementById("scDef0").value=s.def0;
+document.getElementById("scDef7").value=s.def7;
+document.getElementById("scDef14").value=s.def14;
+document.getElementById("scDef21").value=s.def21;
+document.getElementById("settingsModal").classList.add("show");
+}
+
+function saveSettings(){
+state.ppr=parseFloat(document.getElementById("pprSelect").value);
+state.superflex=document.getElementById("flexSelect").value;
+state.score={
+passYd:parseFloat(document.getElementById("scPassYd").value)||DEFAULT_SCORE.passYd,
+passTd:parseFloat(document.getElementById("scPassTd").value)||DEFAULT_SCORE.passTd,
+int:parseFloat(document.getElementById("scInt").value)||DEFAULT_SCORE.int,
+rushYd:parseFloat(document.getElementById("scRushYd").value)||DEFAULT_SCORE.rushYd,
+rushTd:parseFloat(document.getElementById("scRushTd").value)||DEFAULT_SCORE.rushTd,
+recvYd:parseFloat(document.getElementById("scRecvYd").value)||DEFAULT_SCORE.recvYd,
+recvTd:parseFloat(document.getElementById("scRecvTd").value)||DEFAULT_SCORE.recvTd,
+twoPt:parseFloat(document.getElementById("scTwoPt").value)||DEFAULT_SCORE.twoPt,
+fumble:parseFloat(document.getElementById("scFumble").value)||DEFAULT_SCORE.fumble,
+safety:parseFloat(document.getElementById("scSafety").value)||DEFAULT_SCORE.safety,
+xp:parseFloat(document.getElementById("scXp").value)||DEFAULT_SCORE.xp,
+fg:parseFloat(document.getElementById("scFg").value)||DEFAULT_SCORE.fg,
+fg40:parseFloat(document.getElementById("scFg40").value)||DEFAULT_SCORE.fg40,
+fg50:parseFloat(document.getElementById("scFg50").value)||DEFAULT_SCORE.fg50,
+defTd:parseFloat(document.getElementById("scDefTd").value)||DEFAULT_SCORE.defTd,
+defTo:parseFloat(document.getElementById("scDefTo").value)||DEFAULT_SCORE.defTo,
+def0:parseFloat(document.getElementById("scDef0").value)||DEFAULT_SCORE.def0,
+def7:parseFloat(document.getElementById("scDef7").value)||DEFAULT_SCORE.def7,
+def14:parseFloat(document.getElementById("scDef14").value)||DEFAULT_SCORE.def14,
+def21:parseFloat(document.getElementById("scDef21").value)||DEFAULT_SCORE.def21
+};
+localStorage.setItem("ffPPR",state.ppr);
+localStorage.setItem("ffFlex",state.superflex);
+localStorage.setItem("ffScore",JSON.stringify(state.score));
+hideModals();
+loadAll();
+}
+
+function resetScoring(){
+state.score=Object.assign({},DEFAULT_SCORE);
+localStorage.setItem("ffScore",JSON.stringify(state.score));
+showSettings();
+}
+
+function showRoster(){
+renderRosterList();
+document.getElementById("rosterModal").classList.add("show");
+}
+function renderRosterList(){
+var h="";
+state.roster.forEach(function(name,i){
+h+='<div class="rosterItem"><span>'+name+'</span><button onclick="removeRoster('+i+')">×</button></div>';
+});
+document.getElementById("rosterList").innerHTML=h||'<div style="color:#556;font-size:13px">No players added. Type a name above.</div>';
+}
+function addRoster(name){
+if(state.roster.indexOf(name)<0){
+state.roster.push(name);
+localStorage.setItem("ffRoster",JSON.stringify(state.roster));
+renderRosterList();
+renderTable();
+renderMyGames();
+}
+document.getElementById("rosterInput").value="";
+document.getElementById("rosterSuggest").innerHTML="";
+}
+function removeRoster(i){
+state.roster.splice(i,1);
+localStorage.setItem("ffRoster",JSON.stringify(state.roster));
+renderRosterList();
+renderTable();
+renderMyGames();
+}
+function rosterAutocomplete(){
+var v=document.getElementById("rosterInput").value.toLowerCase();
+if(v.length<2){document.getElementById("rosterSuggest").innerHTML="";return;}
+var matches=Object.keys(state.players).filter(function(pid){
+var p=state.players[pid];
+return p&&(p.first_name+" "+p.last_name).toLowerCase().indexOf(v)>=0;
+}).slice(0,5).map(function(pid){
+var p=state.players[pid];
+return p.first_name+" "+p.last_name;
+});
+var h="";
+matches.forEach(function(name){
+h+='<div style="padding:4px 0;cursor:pointer" onclick="addRoster(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</div>';
+});
+document.getElementById("rosterSuggest").innerHTML=h;
+}
+
+function hideModals(){
+document.getElementById("settingsModal").classList.remove("show");
+document.getElementById("rosterModal").classList.remove("show");
+}
+document.querySelectorAll(".modal").forEach(function(m){
+m.addEventListener("click",function(e){if(e.target===m)hideModals();});
+});
+
+loadAll();
+</script>
+</body>
+</html>   
