@@ -407,7 +407,7 @@ state.projections[pid]=d.stats||d;
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
 
-// Schedule from Sleeper (no ESPN)
+// Schedule from Sleeper
 var schedule;
 try{
 var schedR=await fetch("https://api.sleeper.app/schedule/nfl/regular/"+season);
@@ -418,7 +418,7 @@ schedule=await schedR.json();
 state.games=[];
 if(Array.isArray(schedule)){
 schedule.forEach(function(g){
-if(g.week===week){
+if(parseInt(g.week)===week){
 state.games.push({
 home:g.home,
 away:g.away,
