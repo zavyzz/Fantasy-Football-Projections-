@@ -57,6 +57,7 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 .gameCard .gOpp{color:#888;font-size:13px}
 .gameCard .gWx{color:#8cf;margin-top:6px}
 .gameCard .gRoof{color:#88f;font-size:13px;margin-top:4px}
+.gameCard .gVenue{color:#aaa;font-size:12px;margin-top:4px}
 .gameCard .gPlayers{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1)}
 .gameCard .gPlayer{font-size:13px;padding:3px 0}
 .gameCard .gPlayer .gpName{font-weight:600}
@@ -145,6 +146,7 @@ var FIELD_AXIS={"ARI":135,"ATL":90,"BAL":112,"BUF":65,"CAR":132,"CHI":5,"CIN":13
 var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
 var CANOPY={"LAC":1,"LAR":1};
 var RETRACTABLE={"ARI":1,"ATL":1,"DAL":1,"HOU":1,"IND":1};
+var VENUES={"ARI":"State Farm Stadium","ATL":"Mercedes-Benz Stadium","BAL":"M&T Bank Stadium","BUF":"Highmark Stadium","CAR":"Bank of America Stadium","CHI":"Soldier Field","CIN":"Paycor Stadium","CLE":"Huntington Bank Field","DAL":"AT&T Stadium","DEN":"Empower Field at Mile High","DET":"Ford Field","GB":"Lambeau Field","HOU":"NRG Stadium","IND":"Lucas Oil Stadium","JAX":"EverBank Stadium","KC":"Arrowhead Stadium","LAC":"SoFi Stadium","LAR":"SoFi Stadium","MIA":"Hard Rock Stadium","MIN":"U.S. Bank Stadium","NE":"Gillette Stadium","NO":"Allegiant Stadium","NYG":"MetLife Stadium","NYJ":"MetLife Stadium","PHI":"Lincoln Financial Field","PIT":"Acrisure Stadium","SEA":"Lumen Field","SF":"Levi's Stadium","TB":"Raymond James Stadium","LV":"Allegiant Stadium","WAS":"Northwest Stadium"};
 var WX_MAX={qb:27,wr:22,te:18,rb:9};
 var DEFAULT_SCORE={passYd:4,passTd:4,int:-2,rushYd:1,rushTd:6,recvYd:1,recvTd:6,twoPt:2,fumble:-2,safety:2,xp:1,fg:3,fg40:3,fg50:5,defTd:6,defTo:2,def0:10,def7:7,def14:4,def21:1};
 
@@ -362,74 +364,79 @@ document.getElementById("myGames").innerHTML="";
 var season=getSeason();
 var week=getWeek();
 
-// FIX 1: 24-hour cache expiry for players
+// Players with 24h cache expiry
 var pc="ffPlayers_"+season;
 var pcTs="ffPlayersTs_"+season;
-var pd=null, cacheTs=0;
+var pd=null,cacheTs=0;
 try{cacheTs=parseInt(localStorage.getItem(pcTs)||"0");}catch(e){}
 try{pd=JSON.parse(localStorage.getItem(pc)||"null");}catch(e){}
 if(!pd||!Object.keys(pd).length||(Date.now()-cacheTs)>86400000){
-    pd=await fetch("https://api.sleeper.app/v1/players/nfl?active=true").then(r=>r.json());
-    try{
-        localStorage.setItem(pc,JSON.stringify(pd));
-        localStorage.setItem(pcTs,String(Date.now()));
-    }catch(e){}
+pd=await fetch("https://api.sleeper.app/v1/players/nfl?active=true").then(r=>r.json());
+try{
+localStorage.setItem(pc,JSON.stringify(pd));
+localStorage.setItem(pcTs,String(Date.now()));
+}catch(e){}
 }
 state.players=pd;
 
-// FIX 2: Projections with fallback
+// Projections: try .com first, fallback to .app
 var proj;
 try{
-    var pr=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular");
-    if(!pr.ok)throw pr.status;
-    proj=await pr.json();
+var pr=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular");
+if(!pr.ok)throw pr.status;
+proj=await pr.json();
 }catch(e){
-    try{
-        var pr2=await fetch("https://api.sleeper.app/projections/nfl/"+season+"/"+week+"?season_type=regular");
-        proj=await pr2.json();
-    }catch(e2){proj=[];}
+try{
+var pr2=await fetch("https://api.sleeper.app/projections/nfl/"+season+"/"+week+"?season_type=regular");
+proj=await pr2.json();
+}catch(e2){proj=[];}
 }
-
-// FIX 3: Handle both response shapes
 state.projections={};
 if(Array.isArray(proj)){
-    proj.forEach(function(p){
-        if(p.player_id)state.projections[p.player_id]=p.stats||p;
-    });
+proj.forEach(function(p){
+if(p.player_id)state.projections[p.player_id]=p.stats||p;
+});
 }else if(typeof proj==="object"&&proj){
-    Object.keys(proj).forEach(function(pid){
-        var d=proj[pid];
-        state.projections[pid]=d.stats||d;
-    });
+Object.keys(proj).forEach(function(pid){
+var d=proj[pid];
+state.projections[pid]=d.stats||d;
+});
 }
 
+// Season stats
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
 
-var sb=await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week).then(r=>r.json()).catch(()=>({events:[]}));
-var ev=sb.events||[];
-state.games=[];
-ev.forEach(function(e){
-var c=e.competitions[0];
-var ht="",at="";
-c.competitors.forEach(function(x){
-if(x.homeAway==="home")ht=x.team;
-if(x.homeAway==="away")at=x.team;
-});
-state.games.push({
-home:ht.abbreviation,
-away:at.abbreviation,
-homeName:ht.displayName,
-awayName:at.displayName,
-date:new Date(e.date),
-venue:c.venue?c.venue.fullName:""
-});
-});
+// Schedule from Sleeper (no ESPN)
+var schedule;
+try{
+var schedR=await fetch("https://api.sleeper.app/schedule/nfl/regular/"+season);
+if(!schedR.ok)throw schedR.status;
+schedule=await schedR.json();
+}catch(e){schedule=[];}
 
+state.games=[];
+if(Array.isArray(schedule)){
+schedule.forEach(function(g){
+if(g.week===week){
+state.games.push({
+home:g.home,
+away:g.away,
+homeName:g.home,
+awayName:g.away,
+date:new Date(g.date+"T16:00:00"),
+venue:VENUES[g.home]||""
+});
+}
+});
+}
+
+// Weather
 state.weatherData=await loadAllWeather();
 
 buildSeasonDropdown();
-document.getElementById("ts").textContent="Week "+week+" · "+season+" · Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+var warn=state.games.length?"":" ⚠️ No game data";
+document.getElementById("ts").textContent="Week "+week+" · "+season+" · Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+warn;
 renderTabs();
 renderTable();
 renderMyGames();
@@ -449,7 +456,7 @@ teamsToFetch.forEach(function(t){
 lats.push(S[t][0]);
 lons.push(S[t][1]);
 });
-var url="https://api.open-meteo.com/v1/forecast?latitude="+lats.join(";")+"&longitude="+lons.join(";")+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7";
+var url="https://api.open-meteo.com/v1/forecast?latitude="+lats.join(";")+"&longitude="+lons.join(";")+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=16";
 try{
 var results=await fetch(url).then(r=>r.json());
 if(!Array.isArray(results))results=[results];
@@ -460,7 +467,8 @@ if(!game)return;
 var hh=results[i].hourly;
 var bestIdx=0,bestDiff=999999;
 for(var j=0;j<hh.time.length;j++){
-var diff=Math.abs(new Date(hh.time[j]+"Z")-game.date);
+var t2=new Date(hh.time[j]);
+var diff=Math.abs(t2-game.date);
 if(diff<bestDiff){bestDiff=diff;bestIdx=j;}
 }
 var temp=hh.temperature_2m[bestIdx]||0;
@@ -594,6 +602,7 @@ else if(wdata.isCanopy)cl="canopy";
 else cl=wdata.sc>=5?"bad":wdata.sc>=3?"warn":"ok";
 h+='<div class="gameCard '+cl+'">';
 h+='<span class="gTeam">'+team+'</span> <span class="gOpp">at '+opp+' · '+ko+'</span>';
+h+='<div class="gVenue">📍 '+(VENUES[team]||'')+'</div>';
 h+='<div class="gWx">🌡 '+Math.round(wdata.temp)+'°F · 💨 '+Math.round(wdata.wd)+' mph'+windLabel(wdata.wd,wdata.wdDir,team)+' · 🌧 '+wdata.p+'%</div>';
 if(wdata.isRet)h+='<div class="gRoof">Roof likely '+(wdata.rs==="closed"?"closed":"open")+'</div>';
 if(wdata.isCanopy)h+='<div class="gRoof">Canopy – rain blocked, wind applies</div>';
