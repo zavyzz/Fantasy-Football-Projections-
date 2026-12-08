@@ -13,7 +13,7 @@ Weather-adjusted fantasy football projections.
 
 ## Run it
 
-Just open [yourname.github.io/ff-projections](https://yourname.github.io/ff-projections). No install, no setup.
+Just open [zavyzz.github.io/ff-projections](https://zavyzz.github.io/ff-projections). No install, no setup.
 
 ## How it works
 
