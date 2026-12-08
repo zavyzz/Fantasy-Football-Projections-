@@ -3,297 +3,194 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NFL Game Day Weather</title>
+<title>FF Projections</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <style>
-body{font-family:system-ui;background:linear-gradient(180deg,#0a0e1a 0%,#111 100%);color:#fff;font-size:18px;padding:16px;min-height:100vh}
-.card{background:rgba(45,55,75,0.85);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:16px;margin:10px 0;min-height:110px;animation:fadeIn 0.4s ease}
-@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+body{font-family:system-ui;background:linear-gradient(180deg,#0a0e1a 0%,#111 100%);color:#fff;font-size:16px;padding:12px;min-height:100vh}
+h1{font-size:20px;letter-spacing:-0.5px;margin-bottom:4px}
+.updated{font-size:12px;color:#8af;margin-bottom:10px}
+.btnRow{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.btn{background:#223;color:#8af;border:1px solid #445;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer}
+.btn:active{background:#334}
+.tabs{display:flex;gap:4px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px}
+.tab{background:#1a2030;color:#888;border:1px solid #334;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tab.active{background:#2a3550;color:#fff;border-color:#556}
+.tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:#8af;text-align:left;padding:8px 6px;border-bottom:1px solid #334;position:sticky;top:0;background:#0a0e1a;font-size:11px;text-transform:uppercase;letter-spacing:0.5px}
+td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.05)}
+tr.myPlayer{background:rgba(100,150,255,0.08)}
+tr.myPlayer td:first-child{border-left:3px solid #6af}
+.pName{font-weight:600;white-space:nowrap}
+.pTeam{color:#888;font-size:12px}
+.pPos{color:#fa0;font-size:11px;font-weight:700}
+.proj{color:#4f4}
+.actual{color:#fc3}
+.wxAdj{color:#f66}
+.searchBar{width:100%;background:#1a2030;border:1px solid #334;border-radius:6px;padding:10px 14px;color:#fff;font-size:16px;margin-bottom:10px;box-sizing:border-box}
+.searchBar::placeholder{color:#556}
+.modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:100;align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modalBox{background:#1a2030;border:1px solid #334;border-radius:12px;padding:20px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto}
+.modalBox h2{font-size:18px;margin-bottom:12px}
+.modalBox h3{font-size:14px;color:#8af;margin:16px 0 8px;text-transform:uppercase;letter-spacing:0.5px}
+.modalBox label{display:block;font-size:13px;color:#888;margin:8px 0 4px}
+.modalBox select,.modalBox input{width:100%;background:#0a0e1a;border:1px solid #334;border-radius:6px;padding:8px 10px;color:#fff;font-size:14px;box-sizing:border-box}
+.scoreRow{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+.scoreRow label{flex:1;font-size:13px;color:#aaa;margin:0}
+.scoreRow input{width:70px;text-align:center}
+.rosterList{margin-top:12px}
+.rosterItem{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #223}
+.rosterItem span{font-size:14px}
+.rosterItem button{background:none;border:none;color:#f44;font-size:18px;cursor:pointer;padding:0 6px}
+.closeBtn{float:right;background:none;border:none;color:#888;font-size:22px;cursor:pointer}
+.loading{text-align:center;color:#888;padding:40px;font-size:14px}
+.sectionTitle{color:#888;font-size:14px;margin:24px 0 10px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.gameCard{background:rgba(45,55,75,0.85);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px;margin:10px 0;font-size:14px;line-height:1.6}
+.gameCard .gTeam{font-weight:700;font-size:15px}
+.gameCard .gOpp{color:#888;font-size:13px}
+.gameCard .gWx{color:#8cf;margin-top:6px}
+.gameCard .gRoof{color:#88f;font-size:13px;margin-top:4px}
+.gameCard .gPlayers{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1)}
+.gameCard .gPlayer{font-size:13px;padding:3px 0}
+.gameCard .gPlayer .gpName{font-weight:600}
+.gameCard .gPlayer .gpProj{color:#4f4;float:right}
+.gameCard .gPlayer .gpAdj{color:#f66;font-size:12px}
 .bad{border-left:4px solid #f44}
 .warn{border-left:4px solid #fa0}
 .ok{border-left:4px solid #4a4}
 .dome{border-left:4px solid #888;opacity:0.7}
 .ret{border-left:4px solid #88f}
 .canopy{border-left:4px solid #aa8}
-select{background:#333;color:#fff;border:1px solid #555;border-radius:4px;padding:10px 18px;font-size:20px;margin:14px 0}
-.day{color:#888;font-size:16px;margin:20px 0 6px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
-.day.thu{color:#6af}
-.day.sun{color:#fc3}
-.day.mon{color:#f66}
-.worst{background:rgba(20,20,40,0.8);border:1px solid rgba(255,60,60,0.3);border-radius:12px;padding:14px;margin:14px 0;font-size:14px;line-height:1.6;word-wrap:break-word;animation:glow 2s ease-in-out infinite alternate}
-@keyframes glow{from{box-shadow:0 0 4px rgba(255,60,60,0.1)}to{box-shadow:0 0 16px rgba(255,60,60,0.3)}}
-.worst b{color:#f44;font-size:15px}
-.icon{font-size:28px;float:right}
-.cond{color:#8cf;display:block;margin-top:6px;font-size:16px}
-.roof{color:#88f;font-size:15px;display:block;margin-top:6px}
-.canopyNote{color:#aa8;font-size:15px;display:block;margin-top:6px}
-.stats{font-size:16px;display:block;margin-top:4px;word-wrap:break-word}
-.prog{font-size:14px;color:#aaa;display:block;margin-top:8px;line-height:1.8}
-.prog b{color:#ccc}
-.logo{width:24px;height:24px;vertical-align:middle;margin-right:4px;border-radius:50%}
-.logoOutline{filter:drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)}
-.atWord{color:#ccc;font-size:14px;font-weight:400}
-h1{font-size:22px;letter-spacing:-0.5px}
-.updated{font-size:13px;color:#8af;margin-top:4px}
-.refresh{display:inline-block;background:#223;color:#8af;border:1px solid #445;border-radius:6px;padding:6px 14px;font-size:14px;margin-left:10px;cursor:pointer;vertical-align:middle}
-.refresh:active{background:#334}
-.topBtn{position:fixed;bottom:20px;right:20px;background:#223;color:#8af;border:1px solid #445;border-radius:50%;width:44px;height:44px;font-size:20px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:99}
-.topBtn:active{background:#334}
-@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(-10px)}}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.4)}}
-@keyframes shake{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
-.anim-snow{display:inline-block;animation:spin 1.5s linear infinite}
-.anim-wind{display:inline-block;animation:drift 1s ease-in-out infinite}
-.anim-sun{display:inline-block;animation:pulse 1.2s ease-in-out infinite}
-.anim-storm{display:inline-block;animation:shake 0.3s ease-in-out infinite}
-.snowflake{position:fixed;top:-10px;font-size:14px;animation:fall linear infinite;z-index:50;pointer-events:none;opacity:0.7}
-@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+.legend{font-size:11px;color:#666;margin-top:6px;text-align:center}
 </style>
 </head>
 <body>
-<h1>🏈 NFL Game Day Weather <span class="refresh" onclick="run(sel.value)">↻ Refresh</span></h1>
+<h1>🏈 FF Projections</h1>
 <div class="updated" id="ts"></div>
-<div id="out">Starting</div>
-<div class="topBtn" id="topBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</div>
+<div class="btnRow">
+<span class="btn" onclick="showSettings()">⚙️ Settings</span>
+<span class="btn" onclick="showRoster()">👥 My Roster</span>
+<span class="btn" onclick="loadAll()">↻ Refresh</span>
+</div>
+<input class="searchBar" id="search" placeholder="Search players..." oninput="renderTable()">
+<div class="tabs" id="tabs"></div>
+<div class="tableWrap" id="tableWrap"><div class="loading">Loading...</div></div>
+<div id="myGames"></div>
+
+<div class="modal" id="settingsModal">
+<div class="modalBox">
+<button class="closeBtn" onclick="hideModals()">×</button>
+<h2>⚙️ Settings</h2>
+
+<h3>League</h3>
+<label>PPR Scoring</label>
+<select id="pprSelect" onchange="saveSettings()">
+<option value="0">Standard (0 PPR)</option>
+<option value="0.5">Half PPR (0.5)</option>
+<option value="1">PPR (1.0)</option>
+<option value="2">Super PPR (2.0)</option>
+</select>
+<label>Superflex (QB in flex)</label>
+<select id="flexSelect" onchange="saveSettings()">
+<option value="no">No</option>
+<option value="yes">Yes</option>
+</select>
+
+<h3>Scoring</h3>
+<div class="scoreRow"><label>Pass Yd (pts/100)</label><input type="number" step="0.01" id="scPassYd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Pass TD</label><input type="number" step="0.5" id="scPassTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>INT (penalty)</label><input type="number" step="0.5" id="scInt" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Rush Yd (pts/100)</label><input type="number" step="0.01" id="scRushYd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Rush TD</label><input type="number" step="0.5" id="scRushTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Recv Yd (pts/100)</label><input type="number" step="0.01" id="scRecvYd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Recv TD</label><input type="number" step="0.5" id="scRecvTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>2PT Conv</label><input type="number" step="0.5" id="scTwoPt" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Fumble Lost</label><input type="number" step="0.5" id="scFumble" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>Safety</label><input type="number" step="0.5" id="scSafety" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>XP</label><input type="number" step="0.5" id="scXp" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>FG (1–39)</label><input type="number" step="0.5" id="scFg" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>FG (40–49)</label><input type="number" step="0.5" id="scFg40" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>FG (50+)</label><input type="number" step="0.5" id="scFg50" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST TD</label><input type="number" step="0.5" id="scDefTd" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST TO</label><input type="number" step="0.5" id="scDefTo" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 0–6 pts</label><input type="number" step="0.5" id="scDef0" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 7–13 pts</label><input type="number" step="0.5" id="scDef7" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 14–20 pts</label><input type="number" step="0.5" id="scDef14" onchange="saveSettings()"></div>
+<div class="scoreRow"><label>D/ST 21–27 pts</label><input type="number" step="0.5" id="scDef21" onchange="saveSettings()"></div>
+
+<button class="btn" style="width:100%;margin-top:16px;text-align:center" onclick="resetScoring()">↺ Reset to Standard</button>
+</div>
+</div>
+
+<div class="modal" id="rosterModal">
+<div class="modalBox">
+<button class="closeBtn" onclick="hideModals()">×</button>
+<h2>👥 My Roster</h2>
+<input id="rosterInput" placeholder="Type player name..." oninput="rosterAutocomplete()" autocomplete="off">
+<div id="rosterSuggest" style="font-size:13px;color:#8af;margin-top:4px"></div>
+<div class="rosterList" id="rosterList"></div>
+</div>
+</div>
+
 <script>
-var o=document.getElementById("out");
+var POSITIONS=["All","QB","RB","WR","TE","D/ST","K"];
 var S={"ARI":[33.53,-112.26],"ATL":[33.76,-84.39],"BAL":[39.28,-76.62],"BUF":[42.96,-78.74],"CAR":[35.23,-80.85],"CHI":[41.86,-87.62],"CIN":[39.10,-84.51],"CLE":[41.50,-81.68],"DAL":[32.7478,-97.0928],"DEN":[39.74,-104.99],"DET":[42.34,-83.05],"GB":[43.07,-89.48],"HOU":[29.76,-95.38],"IND":[39.76,-86.16],"JAX":[30.32,-81.66],"KC":[39.12,-94.52],"LAC":[33.95,-118.34],"LAR":[33.95,-118.34],"MIA":[25.96,-80.24],"MIN":[44.98,-93.26],"NE":[42.09,-71.26],"TEN":[36.17,-86.78],"NYG":[40.81,-74.07],"NYJ":[40.81,-74.07],"PHI":[39.90,-75.25],"PIT":[40.45,-79.99],"SEA":[47.60,-122.33],"SF":[37.40,-121.97],"TB":[27.98,-82.41],"LV":[36.09,-115.18],"WAS":[38.9078,-76.8644]};
+var FIELD_AXIS={"ARI":135,"ATL":90,"BAL":112,"BUF":65,"CAR":132,"CHI":5,"CIN":135,"CLE":119,"DAL":70,"DEN":0,"DET":90,"GB":0,"HOU":5,"IND":20,"JAX":16,"KC":135,"LAC":10,"LAR":10,"MIA":90,"MIN":90,"NE":135,"TEN":156,"NYG":166,"NYJ":166,"PHI":10,"PIT":158,"SEA":0,"SF":151,"TB":0,"LV":0,"WAS":135};
 var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
 var CANOPY={"LAC":1,"LAR":1};
 var RETRACTABLE={"ARI":1,"ATL":1,"DAL":1,"HOU":1,"IND":1};
-var OUTLINE={"NYJ":1,"NYG":1,"LAR":1,"CAR":1};
-var FIELD_AXIS={"ARI":135,"ATL":90,"BAL":112,"BUF":65,"CAR":132,"CHI":5,"CIN":135,"CLE":119,"DAL":70,"DEN":0,"DET":90,"GB":0,"HOU":5,"IND":20,"JAX":16,"KC":135,"LAC":10,"LAR":10,"MIA":90,"MIN":90,"NE":135,"TEN":156,"NYG":166,"NYJ":166,"PHI":10,"PIT":158,"SEA":0,"SF":151,"TB":0,"LV":0,"WAS":135};
-var sel=document.createElement("select");
-for(var w=1;w<=18;w++){var o2=document.createElement("option");o2.value=w;o2.textContent="Week "+w;sel.appendChild(o2);}
-var yr=new Date().getFullYear();
-if(new Date().getMonth()<7)yr--;
-var seasonStart=new Date(yr,8,7);
-var days=Math.floor((new Date()-seasonStart)/86400000);
-var curWeek=Math.max(1,Math.min(18,Math.ceil(days/7)));
-var now=new Date();
-if(now.getDay()===1){
-var etH=now.getUTCHours()-(now.getMonth()>=2&&now.getMonth()<=9?4:5);
-if(etH<0)etH+=24;
-if(etH>=22&&curWeek<18)curWeek++;
+var WX_MAX={qb:27,wr:22,te:18,rb:9};
+
+var DEFAULT_SCORE={passYd:4,passTd:4,int:-2,rushYd:1,rushTd:6,recvYd:1,recvTd:6,twoPt:2,fumble:-2,safety:2,xp:1,fg:3,fg40:3,fg50:5,defTd:6,defTo:2,def0:10,def7:7,def14:4,def21:1};
+
+var state={
+tab:"All",
+players:{},
+projections:{},
+seasonStats:{},
+roster:JSON.parse(localStorage.getItem("ffRoster")||"[]"),
+ppr:parseFloat(localStorage.getItem("ffPPR")||"1"),
+superflex:localStorage.getItem("ffFlex")||"no",
+score:JSON.parse(localStorage.getItem("ffScore")||"null")||Object.assign({},DEFAULT_SCORE),
+weatherData:{},
+games:[],
+loaded:false
+};
+
+function getSeason(){
+var d=new Date();
+return d.getMonth()>=8?d.getFullYear():d.getFullYear()-1;
 }
-sel.value=curWeek;
-sel.onchange=function(){run(parseInt(sel.value));};
-document.body.insertBefore(sel,document.getElementById("out"));
-document.getElementById("ts").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-window.addEventListener("scroll",function(){
-var b=document.getElementById("topBtn");
-b.style.display=window.scrollY>300?"flex":"none";
-});
-function dayClass(dow){
-if(dow.indexOf("Thu")===0)return"day thu";
-if(dow.indexOf("Sun")===0)return"day sun";
-if(dow.indexOf("Mon")===0)return"day mon";
-return"day";
+function getWeek(){
+var season=getSeason();
+var start=new Date(season,8,7);
+var days=Math.floor((new Date()-start)/86400000);
+return Math.max(1,Math.min(18,Math.ceil(days/7)));
 }
-function wIcon(t,wd,p,wc){
-if(wc===71||wc===73||wc===75||wc===77||wc===85||wc===86)return'<span class="anim-snow">❄️</span>';
-if(wc===66||wc===67)return'<span class="anim-snow">🌧❄️</span>';
-if(wc===56||wc===57)return'<span class="anim-snow">💧❄️</span>';
-if(wc===95||wc===96||wc===99)return'<span class="anim-storm">⛈</span>';
-if(p>=50||(wc>=61&&wc<=65)||(wc>=80&&wc<=82))return"🌧";
-if(wc===51||wc===53||wc===55)return"🌦";
-if(wd>=20)return'<span class="anim-wind">💨</span>';
-if(t>85)return'<span class="anim-sun">🥵</span>';
-if(t>70)return'<span class="anim-sun">☀️</span>';
-return"⛅";
-}
-function wCond(wc){
-var m={0:"Clear",1:"Mostly Clear",2:"Partly Cloudy",3:"Overcast",45:"Fog",48:"Icy Fog",51:"Light Drizzle",53:"Drizzle",55:"Heavy Drizzle",56:"Freezing Drizzle",57:"Freezing Drizzle",61:"Light Rain",63:"Rain",65:"Heavy Rain",66:"Freezing Rain",67:"Freezing Rain",71:"Light Snow",73:"Snow",75:"Heavy Snow",77:"Snow Grains",80:"Light Showers",81:"Showers",82:"Heavy Showers",85:"Snow Showers",86:"Heavy Snow Showers",95:"Thunderstorm",96:"Storm + Hail",99:"Storm + Hail"};
-return m[wc]||"Clear";
-}
-function roofStatus(t,wd,p){
-if(t<40||wd>40||p>=50)return"closed";
-return"open";
-}
-function getHourIdx(hh,target){
-var bestIdx=0,bestDiff=999999999;
-for(var i=0;i<hh.time.length;i++){
-var t=new Date(hh.time[i]+"Z");
-var diff=Math.abs(t-target);
-if(diff<bestDiff){bestDiff=diff;bestIdx=i;}
-}
-return bestIdx;
-}
-function windLabel(wd,wdDir,abbr){
-if(wd<5)return"";
-var axis=FIELD_AXIS[abbr];
-if(axis===undefined)return"";
-var diff=Math.abs(wdDir-axis);
-if(diff>180)diff=360-diff;
-var crossPct=Math.sin(diff*Math.PI/180)*100;
-if(crossPct>=70)return" cross";
-if(crossPct<=30)return" along";
-return" mixed";
-}
-function progLine(hh,kickoff){
-var i0=getHourIdx(hh,kickoff);
-var i1=getHourIdx(hh,new Date(kickoff.getTime()+2*3600000));
-var i2=getHourIdx(hh,new Date(kickoff.getTime()+3*3600000));
-var s="<b>Kickoff:</b> "+wCond(hh.weathercode[i0])+" "+Math.round(hh.temperature_2m[i0])+"°F, "+Math.round(hh.wind_speed_10m[i0])+" mph wind, "+(hh.precipitation_probability[i0]||0)+"% rain<br>";
-s+="<b>Halftime:</b> "+wCond(hh.weathercode[i1])+" "+Math.round(hh.temperature_2m[i1])+"°F, "+Math.round(hh.wind_speed_10m[i1])+" mph wind, "+(hh.precipitation_probability[i1]||0)+"% rain<br>";
-s+="<b>End:</b> "+wCond(hh.weathercode[i2])+" "+Math.round(hh.temperature_2m[i2])+"°F, "+Math.round(hh.wind_speed_10m[i2])+" mph wind, "+(hh.precipitation_probability[i2]||0)+"% rain";
-return s;
-}
-function logo(teamObj){
-var cls="logo";
-if(OUTLINE[teamObj.abbreviation])cls+=" logoOutline";
-return '<img class="'+cls+'" src="'+teamObj.logo+'">';
-}
-function teams(aLogo,aName,hLogo,hName){
-return '<b>'+aLogo+aName+' <span class="atWord">at</span></b><br><b>'+hLogo+hName+'</b>';
-}
-function startSnow(){
-for(var i=0;i<30;i++){
-var f=document.createElement("div");
-f.className="snowflake";
-f.textContent="❄";
-f.style.left=Math.random()*100+"vw";
-f.style.animationDuration=(4+Math.random()*6)+"s";
-f.style.animationDelay=Math.random()*5+"s";
-f.style.fontSize=(8+Math.random()*10)+"px";
-document.body.appendChild(f);
-}
-}
-function stopSnow(){
-var fl=document.querySelectorAll(".snowflake");
-for(var i=0;i<fl.length;i++)fl[i].remove();
-}
-function run(week){
-o.textContent="Fetching week "+week+"…";
-stopSnow();
-document.getElementById("ts").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-var u="https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+yr+"&seasontype=2&week="+week;
-fetch(u).then(function(r){return r.json();}).then(function(d){
-var ev=d.events||[];
-if(!ev.length){
-if(week<18){sel.value=week+1;run(week+1);}
-else o.textContent="Season over.";
-return;
-}
-o.textContent="Got "+ev.length+" games. Loading weather…";
-var cards=[];var n=0;
-var total=ev.length;
-var gotWeather=0;
-var hasSnow=false;
-var today=new Date().toISOString().slice(0,10);
-var nowMs=new Date().getTime();
-ev.forEach(function(e){
-var c=e.competitions[0];
-var ht="",at="";
-c.competitors.forEach(function(x){
-if(x.homeAway==="home")ht=x.team;
-if(x.homeAway==="away")at=x.team;
-});
-var abbr=ht.abbreviation;
-var gameDate=new Date(e.date);
-var isPast=gameDate.getTime()<nowMs;
-var ko=new Date(e.date).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-var dow=new Date(e.date).toLocaleDateString([],{weekday:"long"});
-if(INDOOR[abbr]){
-cards.push({a:at.displayName,h:ht.displayName,hTeam:ht,aTeam:at,v:c.venue.fullName,ko:ko,dow:dow,dome:1,date:gameDate,past:isPast});
-n++;if(n===total)done();return;
-}
-var co=S[abbr];
-if(!co){n++;if(n===total)done();return;}
-var ds=new Date(e.date).toISOString().slice(0,10);
-var api=ds<today?"/v1/archive/":"/v1/forecast/";
-var wu="https://api.open-meteo.com"+api+"?latitude="+co[0]+"&longitude="+co[1]+"&hourly=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,relative_humidity_2m,precipitation_probability,precipitation,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date="+ds+"&end_date="+ds;
-fetch(wu).then(function(r){return r.json();}).then(function(w){
-var hh=w.hourly;
-if(!hh){n++;if(n===total)done();return;}
-gotWeather++;
-var idx=getHourIdx(hh,gameDate);
-var t=hh.temperature_2m[idx]||0;
-var feels=hh.apparent_temperature[idx]||0;
-var wd=hh.wind_speed_10m[idx]||0;
-var wdDir=hh.wind_direction_10m[idx]||0;
-var hum=hh.relative_humidity_2m[idx]||0;
-var p=hh.precipitation_probability[idx]||0;
-var rain=hh.precipitation[idx]||0;
-var wc=hh.weathercode[idx]||0;
-if(wc===71||wc===73||wc===75||wc===77||wc===85||wc===86)hasSnow=true;
-var isRet=!!RETRACTABLE[abbr];
-var isCanopy=!!CANOPY[abbr];
-var rs=isRet?roofStatus(t,wd,p):"";
-var sc=0;
-if(!isRet||rs==="open"){
-if(t<20)sc+=3;else if(t<30)sc+=2;else if(t<40)sc+=1;
-if(wd>25)sc+=3;else if(wd>15)sc+=2;else if(wd>10)sc+=1;
-if(p>50)sc+=3;else if(p>30)sc+=2;else if(p>15)sc+=1;
-}
-var pl=progLine(hh,gameDate);
-cards.push({a:at.displayName,h:ht.displayName,hTeam:ht,aTeam:at,v:c.venue.fullName,ko:ko,dow:dow,t:t,feels:feels,wd:wd,wdDir:wdDir,hum:hum,p:p,rain:rain,wc:wc,sc:sc,ret:isRet,canopy:isCanopy,rs:rs,date:gameDate,past:isPast,prog:pl});
-n++;if(n===total)done();
-}).catch(function(){n++;if(n===total)done();});
-});
-function done(){
-if(!cards.length){
-if(week<18){sel.value=week+1;run(week+1);}
-else o.textContent="Season over.";
-return;
-}
-if(gotWeather===0){o.textContent="Weather data not available yet for week "+week+". Check back closer to game day.";return;}
-if(hasSnow)startSnow();
-var worstList=cards.filter(function(c){return !c.dome&&(!c.ret||c.rs==="open");});
-var bySev=worstList.slice().sort(function(a,b){return b.sc-a.sc;});
-var worst="";
-for(var i=0;i<Math.min(3,bySev.length);i++){
-var c=bySev[i];
-worst+=(i+1)+". "+c.a.split(" ").pop()+" at "+c.h.split(" ").pop()+" "+wIcon(c.t,c.wd,c.p,c.wc)+" "+Math.round(c.t)+"° "+Math.round(c.wd)+"mph<br>";
-}
-var h="<div class='worst'><b>⚠️ Worst Weather</b><br>"+(worst||"All indoor")+"</div>";
-h+="<div style='font-size:12px;color:#666;margin:-8px 0 14px;text-align:center'>💨 cross = wind across the field (hardest) · along = down the field (easiest)</div>";
-var upcoming=cards.filter(function(c){return !c.past;});
-if(!upcoming.length){
-if(week<18){sel.value=week+1;run(week+1);}
-else{h+="<div class='card'>Season over.</div>";o.innerHTML=h;}
-return;
-}
-upcoming.sort(function(a,b){return a.date-b.date;});
-var lastDay="";
-for(var i=0;i<upcoming.length;i++){
-var c=upcoming[i];
-if(c.dow!==lastDay){
-h+="<div class='"+dayClass(c.dow)+"'>"+c.dow+"</div>";
-lastDay=c.dow;
-}
-var hLogo=logo(c.hTeam);
-var aLogo=logo(c.aTeam);
-var tHtml=teams(aLogo,c.a,hLogo,c.h);
-var wLabel=windLabel(c.wd,c.wdDir,c.hTeam.abbreviation);
-if(c.dome){
-h+="<div class='card dome'><span class='icon'>🏟️</span>"+tHtml+"<br>"+c.v+" · "+c.ko+"<br><b>Indoor</b> – no weather impact</div>";
-}else if(c.ret&&c.rs==="closed"){
-h+="<div class='card ret'><span class='icon'>🏟️</span>"+tHtml+"<br>"+c.v+" · "+c.ko+"<br><b>Roof likely closed</b><br><span class='cond'>"+wCond(c.wc)+" · "+Math.round(c.t)+"°F · "+Math.round(c.wd)+" mph · "+c.p+"%</span></div>";
-}else if(c.ret&&c.rs==="open"){
-var cl=c.sc>=5?"bad":c.sc>=3?"warn":"ok";
-var feelsHtml=Math.abs(c.feels-c.t)>5?" (feels "+Math.round(c.feels)+"°)":"";
-h+="<div class='card ret "+cl+"'><span class='icon'>"+wIcon(c.t,c.wd,c.p,c.wc)+"</span>"+tHtml+"<br>"+c.v+" · "+c.ko+"<br><span class='stats'>🌡 "+Math.round(c.t)+"°F"+feelsHtml+" · 💨 "+Math.round(c.wd)+" mph"+wLabel+"</span><span class='stats'>💧 "+c.hum+"% · 🌧 "+c.p+"%</span><span class='cond'>"+wCond(c.wc)+"</span><span class='prog'>"+c.prog+"</span><span class='roof'>Roof likely open</span></div>";
-}else if(c.canopy){
-var cl=c.sc>=5?"bad":c.sc>=3?"warn":"ok";
-var feelsHtml=Math.abs(c.feels-c.t)>5?" (feels "+Math.round(c.feels)+"°)":"";
-h+="<div class='card canopy "+cl+"'><span class='icon'>"+wIcon(c.t,c.wd,c.p,c.wc)+"</span>"+tHtml+"<br>"+c.v+" · "+c.ko+"<br><span class='stats'>🌡 "+Math.round(c.t)+"°F"+feelsHtml+" · 💨 "+Math.round(c.wd)+" mph"+wLabel+"</span><span class='stats'>💧 "+c.hum+"% · 🌧 "+c.p+"%</span><span class='cond'>"+wCond(c.wc)+"</span><span class='prog'>"+c.prog+"</span><span class='canopyNote'>Canopy – rain blocked, wind applies</span></div>";
-}else{
-var cl=c.sc>=5?"bad":c.sc>=3?"warn":"ok";
-var feelsHtml=Math.abs(c.feels-c.t)>5?" (feels "+Math.round(c.feels)+"°)":"";
-h+="<div class='card "+cl+"'><span class='icon'>"+wIcon(c.t,c.wd,c.p,c.wc)+"</span>"+tHtml+"<br>"+c.v+" · "+c.ko+"<br><span class='stats'>🌡 "+Math.round(c.t)+"°F"+feelsHtml+" · 💨 "+Math.round(c.wd)+" mph"+wLabel+"</span><span class='stats'>💧 "+c.hum+"% · 🌧 "+c.p+"%</span><span class='cond'>"+wCond(c.wc)+"</span><span class='prog'>"+c.prog+"</span></div>";
-}
-}
-o.innerHTML=h;
-}
-}).catch(function(e){
-o.textContent="ERROR: "+e.message;
-});
-}
-run(curWeek);
-</script>
-</body>
-</html>   
+
+function scorePlayer(s){
+var sc=state.score;
+var pts=0;
+pts+=(s.pass_yd||0)*(sc.passYd/100);
+pts+=(s.pass_td||0)*sc.passTd;
+pts+=(s.pass_int||0)*sc.int;
+pts+=(s.rushing_yard||0)*(sc.rushYd/100);
+pts+=(s.rushing_td||0)*sc.rushTd;
+pts+=(s.reception||0)*state.ppr;
+pts+=(s.receiving_yard||0)*(sc.recvYd/100);
+pts+=(s.receiving_td||0)*sc.recvTd;
+pts+=(s.fumble_lost||0)*sc.fumble;
+pts+=(s.two_point_conv||0)*sc.twoPt;
+pts+=(s.safety||0)*sc.safety;
+pts+=(s.xpoint_attempt||0)*sc.xp;
+pts+=(s.field_goal_attempt||0)*sc.fg;
+pts+=(s.field_goal_40_plus||0)*sc.fg40;
+pts+=(s.field_goal_50_plus||0)*sc.fg50;
+pts+=(s.defense_touchdown||0)*sc.defTd;
+pts+=(s.defense_safety||0)*sc.safety;
+pts+=(s.defense_turnover||0)*sc.defTo;
+pts+=(s.defense_points_allowed_0_7||0)*sc.def0;
+pts+=(s.defense_points   
