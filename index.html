@@ -338,22 +338,20 @@ return store;
 
 async function fetchSeasonProjections(season){
 var totalWeeks=weeksInSeason(season);
-var promises=[];
-for(var w=1;w<=totalWeeks;w++){
-promises.push(
-fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",10000)
-.then(function(r){if(!r.ok)throw r.status;return r.json();})
-.catch(function(){
-return fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+w+"?season_type=regular",10000)
-.then(function(r2){return r2.json();})
-.catch(function(){return null;});
-})
-);
-}
-var allWeeks=await Promise.all(promises);
 var store={};
-allWeeks.forEach(function(weekData){
-if(!weekData)return;
+for(var w=1;w<=totalWeeks;w++){
+var weekData=null;
+try{
+var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",10000);
+if(!r.ok)throw r.status;
+weekData=await r.json();
+}catch(e){
+try{
+var r2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+w+"?season_type=regular",10000);
+weekData=await r2.json();
+}catch(e2){}
+}
+if(!weekData)continue;
 if(Array.isArray(weekData)){
 weekData.forEach(function(entry){
 var pid=entry.player_id;
@@ -372,7 +370,8 @@ store[pid].total+=getProjPts(s);
 store[pid].weeks++;
 });
 }
-});
+await new Promise(function(r){setTimeout(r,200);});
+}
 return store;
 }
 
@@ -691,7 +690,8 @@ if(pl&&(pl.first_name+" "+pl.last_name)===name)pid=p;
 });
 if(!pid)return;
 var pl=state.players[pid];
-var pos=pl.fantasy_positions?pl.fantasy_positions.join("/"):pl.position;
+var fp=pl.fantasy_positions||[];
+var pos=fp.length?fp[0]:pl.position;
 var team=pl.team;
 
 var proj=getProjPts(state.projections[pid]);
@@ -708,15 +708,17 @@ var prev2=curSeason-2;
 
 var h='<button class="closeBtn" onclick="hideModals()">×</button>';
 h+='<h2>'+name+'</h2>';
-h+='<div style="color:#888;font-size:13px;margin-bottom:12px">'+pos+' · '+team+'</div>';
+h+='<div style="color:#888;font-size:13px;margin-bottom:12px">'+(fp.length?fp.join("/"):pl.position)+' · '+team+'</div>';
 
 h+='<div class="pmSec"><h4>📅 This Season ('+curSeason+')</h4>';
 h+='<div class="pmRow"><span class="pmLabel">Week '+getWeek()+' Projection</span><span class="pmVal" style="color:#4f4">'+proj.toFixed(1)+'</span></div>';
 var wdata=state.weatherData[team];
 if(wdata&&wdata.sc>0){
 var wxPct=weatherAdjustPct(pos,wdata.sc);
+if(wxPct>0){
 var adjP=proj*(1-wxPct);
 h+='<div class="pmRow"><span class="pmLabel">Wk Proj Wx Adj</span><span class="pmVal" style="color:#f66">'+adjP.toFixed(1)+'</span></div>';
+}
 }
 h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
 h+='<div class="pmRow"><span class="pmLabel">Actual Total ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonTotal?seasonTotal.toFixed(0):"–")+'</span></div>';
@@ -789,11 +791,12 @@ return pl&&pl.active&&pl.team&&(pl.first_name+" "+pl.last_name)===rn;
 });
 if(!fp||state.players[fp].team!==team)return;
 var pl=state.players[fp];
-var pos=pl.fp?pl.fp.join("/"):pl.pos;
+var pfp=pl.fantasy_positions||[];
+var pos=pfp.length?pfp[0]:pl.position;
 var proj=getProjPts(state.projections[fp]);
 var wxPct=weatherAdjustPct(pos,wdata.sc||0);
 var adjProj=proj*(1-wxPct);
-h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+pos+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
+h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+(pfp.length?pfp.join("/"):pl.position)+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
 });
 h+='</div></div>';
 });
