@@ -416,8 +416,7 @@ schedule=await schedR.json();
 }catch(e){schedule=[];}
 
 state.games=[];
-if(Array.isArray(schedule)){
-schedule.forEach(function(g){
+function pushGame(g){
 if(parseInt(g.week)===week){
 state.games.push({
 home:g.home,
@@ -428,6 +427,12 @@ date:new Date(g.date+"T16:00:00"),
 venue:VENUES[g.home]||""
 });
 }
+}
+if(Array.isArray(schedule)){
+schedule.forEach(pushGame);
+}else if(typeof schedule==="object"&&schedule){
+Object.keys(schedule).forEach(function(k){
+pushGame(schedule[k]);
 });
 }
 
@@ -465,10 +470,10 @@ if(!results[i]||!results[i].hourly)return;
 var game=state.games.find(function(g){return g.home===t||g.away===t;});
 if(!game)return;
 var hh=results[i].hourly;
+var gameDateStr=game.date.toISOString().slice(0,10);
 var bestIdx=0,bestDiff=999999;
 for(var j=0;j<hh.time.length;j++){
-var t2=new Date(hh.time[j]);
-var diff=Math.abs(t2-game.date);
+var diff=Math.abs(new Date(hh.time[j])-new Date(gameDateStr+"T12:00:00Z"));
 if(diff<bestDiff){bestDiff=diff;bestIdx=j;}
 }
 var temp=hh.temperature_2m[bestIdx]||0;
