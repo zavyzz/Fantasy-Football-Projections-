@@ -418,12 +418,14 @@ schedule=await schedR.json();
 state.games=[];
 function pushGame(g){
 if(parseInt(g.week)===week){
+var d=new Date(g.date);
+if(isNaN(d.getTime()))d=new Date(parseInt(g.date));
 state.games.push({
 home:g.home,
 away:g.away,
 homeName:g.home,
 awayName:g.away,
-date:new Date(g.date+"T16:00:00"),
+date:d,
 venue:VENUES[g.home]||""
 });
 }
