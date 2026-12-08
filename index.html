@@ -340,10 +340,18 @@ async function fetchSeasonProjections(season){
 var totalWeeks=weeksInSeason(season);
 var store={};
 for(var w=1;w<=totalWeeks;w++){
+var weekData=null;
 try{
 var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",10000);
-if(!r.ok)continue;
-var weekData=await r.json();
+if(!r.ok)throw r.status;
+weekData=await r.json();
+}catch(e){
+try{
+var r2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+w+"?season_type=regular",10000);
+weekData=await r2.json();
+}catch(e2){}
+}
+if(!weekData)continue;
 if(Array.isArray(weekData)){
 weekData.forEach(function(entry){
 var pid=entry.player_id;
@@ -362,8 +370,7 @@ store[pid].total+=getProjPts(s);
 store[pid].weeks++;
 });
 }
-}catch(e){}
-await new Promise(function(r){setTimeout(r,300);});
+await new Promise(function(r){setTimeout(r,200);});
 }
 return store;
 }
@@ -480,7 +487,6 @@ state.projections[pid]=d.stats||d;
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
 
-// Load past 2 seasons in background (IIFE fix)
 for(var ps=season-1;ps>=season-2;ps--){
 (function(ps){
 var psCache="ffPastStats_"+ps+"_"+state.ppr+"_"+JSON.stringify(state.score);
@@ -537,7 +543,6 @@ renderTable();
 renderMyGames();
 state.loaded=true;
 
-// Season projections loaded in background
 var spCache="ffSeasonProj_"+season+"_"+state.ppr;
 var spCached=null;
 try{spCached=JSON.parse(localStorage.getItem(spCache)||"null");}catch(e){}
@@ -712,6 +717,12 @@ h+='<div style="color:#888;font-size:13px;margin-bottom:12px">'+pos+' · '+team+
 
 h+='<div class="pmSec"><h4>📅 This Season ('+curSeason+')</h4>';
 h+='<div class="pmRow"><span class="pmLabel">Week '+getWeek()+' Projection</span><span class="pmVal" style="color:#4f4">'+proj.toFixed(1)+'</span></div>';
+var wdata=state.weatherData[team];
+if(wdata&&wdata.sc>0){
+var wxPct=weatherAdjustPct(pos,wdata.sc);
+var adjP=proj*(1-wxPct);
+h+='<div class="pmRow"><span class="pmLabel">Wx Adj ('+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph)</span><span class="pmVal" style="color:#f66">'+adjP.toFixed(1)+'</span></div>';
+}
 h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
 h+='<div class="pmRow"><span class="pmLabel">Actual Total ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonTotal?seasonTotal.toFixed(0):"–")+'</span></div>';
 h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
