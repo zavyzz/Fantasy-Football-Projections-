@@ -271,7 +271,7 @@ store[pid].weeks++;
 async function fetchSeasonStats(season,weeks){
 var statsPromises=[];
 for(var w=1;w<=weeks;w++){
-statsPromises.push(fetch("https://api.sleeper.com/stats/nfl/"+season+"/"+w+"?season_type=regular").then(r=>r.json()).catch(()=>[]));
+statsPromises.push(fetch("https://api.sleeper.app/stats/nfl/"+season+"/"+w+"?season_type=regular").then(r=>r.json()).catch(()=>[]));
 }
 var allWeeks=await Promise.all(statsPromises);
 var store={};
@@ -362,23 +362,45 @@ document.getElementById("myGames").innerHTML="";
 var season=getSeason();
 var week=getWeek();
 
+// FIX 1: 24-hour cache expiry for players
 var pc="ffPlayers_"+season;
-var pd=null;
+var pcTs="ffPlayersTs_"+season;
+var pd=null, cacheTs=0;
+try{cacheTs=parseInt(localStorage.getItem(pcTs)||"0");}catch(e){}
 try{pd=JSON.parse(localStorage.getItem(pc)||"null");}catch(e){}
-if(!pd||!Object.keys(pd).length){
-pd=await fetch("https://api.sleeper.app/v1/players/nfl?active=true").then(r=>r.json());
-try{localStorage.setItem(pc,JSON.stringify(pd));}catch(e){}
+if(!pd||!Object.keys(pd).length||(Date.now()-cacheTs)>86400000){
+    pd=await fetch("https://api.sleeper.app/v1/players/nfl?active=true").then(r=>r.json());
+    try{
+        localStorage.setItem(pc,JSON.stringify(pd));
+        localStorage.setItem(pcTs,String(Date.now()));
+    }catch(e){}
 }
 state.players=pd;
 
-var proj=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular").then(r=>r.json()).catch(()=>[]);
+// FIX 2: Projections with fallback
+var proj;
+try{
+    var pr=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular");
+    if(!pr.ok)throw pr.status;
+    proj=await pr.json();
+}catch(e){
+    try{
+        var pr2=await fetch("https://api.sleeper.app/projections/nfl/"+season+"/"+week+"?season_type=regular");
+        proj=await pr2.json();
+    }catch(e2){proj=[];}
+}
+
+// FIX 3: Handle both response shapes
 state.projections={};
 if(Array.isArray(proj)){
-proj.forEach(function(p){
-if(p.player_id)state.projections[p.player_id]=p.stats||p;
-});
-}else if(typeof proj==="object"){
-state.projections=proj;
+    proj.forEach(function(p){
+        if(p.player_id)state.projections[p.player_id]=p.stats||p;
+    });
+}else if(typeof proj==="object"&&proj){
+    Object.keys(proj).forEach(function(pid){
+        var d=proj[pid];
+        state.projections[pid]=d.stats||d;
+    });
 }
 
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
