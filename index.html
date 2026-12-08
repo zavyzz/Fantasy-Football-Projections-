@@ -182,6 +182,14 @@ sortDir:-1,
 loaded:false
 };
 
+function fetchWithTimeout(url,ms){
+return new Promise(function(resolve,reject){
+var r=fetch(url);
+var t=setTimeout(function(){reject("timeout");},ms||15000);
+r.then(function(res){clearTimeout(t);resolve(res);}).catch(function(e){clearTimeout(t);reject(e);});
+});
+}
+
 function getSeason(){
 var d=new Date();
 return d.getMonth()>=8?d.getFullYear():d.getFullYear()-1;
@@ -434,7 +442,9 @@ var pd=null,cacheTs=0;
 try{cacheTs=parseInt(localStorage.getItem(pcTs)||"0");}catch(e){}
 try{pd=JSON.parse(localStorage.getItem(pc)||"null");}catch(e){}
 if(!pd||!Object.keys(pd).length||(Date.now()-cacheTs)>86400000){
-pd=await fetch("https://api.sleeper.app/v1/players/nfl?active=true").then(r=>r.json());
+try{
+pd=await fetchWithTimeout("https://api.sleeper.app/v1/players/nfl?active=true",15000).then(r=>r.json());
+}catch(e){pd={};}
 try{
 localStorage.setItem(pc,JSON.stringify(pd));
 localStorage.setItem(pcTs,String(Date.now()));
@@ -444,12 +454,12 @@ state.players=pd;
 
 var proj;
 try{
-var pr=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular");
+var pr=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular",15000);
 if(!pr.ok)throw pr.status;
 proj=await pr.json();
 }catch(e){
 try{
-var pr2=await fetch("https://api.sleeper.app/projections/nfl/"+season+"/"+week+"?season_type=regular");
+var pr2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+week+"?season_type=regular",15000);
 proj=await pr2.json();
 }catch(e2){proj=[];}
 }
@@ -468,20 +478,9 @@ state.projections[pid]=d.stats||d;
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
 
-document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season projections...</div>';
-var spCache="ffSeasonProj_"+season+"_"+state.ppr;
-var spCached=null;
-try{spCached=JSON.parse(localStorage.getItem(spCache)||"null");}catch(e){}
-if(spCached){
-state.seasonProjections=spCached;
-}else{
-state.seasonProjections=await fetchSeasonProjections(season);
-try{localStorage.setItem(spCache,JSON.stringify(state.seasonProjections));}catch(e){}
-}
-
 var sb;
 try{
-sb=await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week).then(r=>r.json());
+sb=await fetchWithTimeout("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week,15000).then(r=>r.json());
 }catch(e){sb={events:[]};}
 
 state.games=[];
@@ -512,6 +511,22 @@ renderTabs();
 renderTable();
 renderMyGames();
 state.loaded=true;
+
+// Season projections loaded in background
+var spCache="ffSeasonProj_"+season+"_"+state.ppr;
+var spCached=null;
+try{spCached=JSON.parse(localStorage.getItem(spCache)||"null");}catch(e){}
+if(spCached){
+state.seasonProjections=spCached;
+renderTable();
+}else{
+state.seasonProjections={};
+fetchSeasonProjections(season).then(function(sp){
+state.seasonProjections=sp;
+try{localStorage.setItem(spCache,JSON.stringify(sp));}catch(e){}
+renderTable();
+});
+}
 }
 
 async function loadAllWeather(){
@@ -628,7 +643,7 @@ if(wdata&&wdata.sc>0){
 wxPct=weatherAdjustPct(p.pos,wdata.sc);
 }
 var adjProj=proj*(1-wxPct);
-h+='<tr class="'+(isMine?"myPlayer")+'">';
+h+='<tr class="'+(isMine?"myPlayer":"")+'">';
 h+='<td class="pName"><span onclick="showPlayerModal(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</span></td>';
 h+='<td class="pPos">'+(p.fp?p.fp.join("/"):p.pos)+'</td>';
 h+='<td class="pTeam">'+p.team+'</td>';
@@ -799,4 +814,88 @@ recvYd:parseFloat(document.getElementById("scRecvYd").value)||DEFAULT_SCORE.recv
 recvTd:parseFloat(document.getElementById("scRecvTd").value)||DEFAULT_SCORE.recvTd,
 twoPt:parseFloat(document.getElementById("scTwoPt").value)||DEFAULT_SCORE.twoPt,
 fumble:parseFloat(document.getElementById("scFumble").value)||DEFAULT_SCORE.fumble,
-safety:parseFloat(document   
+safety:parseFloat(document.getElementById("scSafety").value)||DEFAULT_SCORE.safety,
+xp:parseFloat(document.getElementById("scXp").value)||DEFAULT_SCORE.xp,
+fg:parseFloat(document.getElementById("scFg").value)||DEFAULT_SCORE.fg,
+fg40:parseFloat(document.getElementById("scFg40").value)||DEFAULT_SCORE.fg40,
+fg50:parseFloat(document.getElementById("scFg50").value)||DEFAULT_SCORE.fg50,
+defTd:parseFloat(document.getElementById("scDefTd").value)||DEFAULT_SCORE.defTd,
+defTo:parseFloat(document.getElementById("scDefTo").value)||DEFAULT_SCORE.defTo,
+def0:parseFloat(document.getElementById("scDef0").value)||DEFAULT_SCORE.def0,
+def7:parseFloat(document.getElementById("scDef7").value)||DEFAULT_SCORE.def7,
+def14:parseFloat(document.getElementById("scDef14").value)||DEFAULT_SCORE.def14,
+def21:parseFloat(document.getElementById("scDef21").value)||DEFAULT_SCORE.def21
+};
+localStorage.setItem("ffPPR",state.ppr);
+localStorage.setItem("ffFlex",state.superflex);
+localStorage.setItem("ffScore",JSON.stringify(state.score));
+hideModals();
+loadAll();
+}
+
+function resetScoring(){
+state.score=Object.assign({},DEFAULT_SCORE);
+localStorage.setItem("ffScore",JSON.stringify(state.score));
+showSettings();
+}
+
+function showRoster(){
+renderRosterList();
+document.getElementById("rosterModal").classList.add("show");
+}
+function renderRosterList(){
+var h="";
+state.roster.forEach(function(name,i){
+h+='<div class="rosterItem"><span>'+name+'</span><button onclick="removeRoster('+i+')">×</button></div>';
+});
+document.getElementById("rosterList").innerHTML=h||'<div style="color:#556;font-size:13px">No players added. Type a name above.</div>';
+}
+function addRoster(name){
+if(state.roster.indexOf(name)<0){
+state.roster.push(name);
+localStorage.setItem("ffRoster",JSON.stringify(state.roster));
+renderRosterList();
+renderTable();
+renderMyGames();
+}
+document.getElementById("rosterInput").value="";
+document.getElementById("rosterSuggest").innerHTML="";
+}
+function removeRoster(i){
+state.roster.splice(i,1);
+localStorage.setItem("ffRoster",JSON.stringify(state.roster));
+renderRosterList();
+renderTable();
+renderMyGames();
+}
+function rosterAutocomplete(){
+var v=document.getElementById("rosterInput").value.toLowerCase();
+if(v.length<2){document.getElementById("rosterSuggest").innerHTML="";return;}
+var matches=Object.keys(state.players).filter(function(pid){
+if(!state.players[pid].active||!state.players[pid].team)return false;
+return(state.players[pid].first_name+" "+state.players[pid].last_name).toLowerCase().indexOf(v)>=0;
+}).slice(0,5).map(function(pid){
+var p=state.players[pid];
+return p.first_name+" "+p.last_name;
+});
+var h="";
+matches.forEach(function(name){
+h+='<div style="padding:4px 0;cursor:pointer" onclick="addRoster(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</div>';
+});
+document.getElementById("rosterSuggest").innerHTML=h;
+}
+
+function hideModals(){
+document.getElementById("settingsModal").classList.remove("show");
+document.getElementById("rosterModal").classList.remove("show");
+document.getElementById("playerModal").classList.remove("show");
+}
+document.querySelectorAll(".modal").forEach(function(m){
+m.addEventListener("click",function(e){if(e.target===m)hideModals();});
+});
+
+buildSeasonDropdown();
+loadAll();
+</script>
+</body>
+</html>   
