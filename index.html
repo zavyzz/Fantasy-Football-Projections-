@@ -79,16 +79,7 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 <span class="btn" onclick="showRoster()">👥 My Roster</span>
 <span class="btn" id="mineBtn" onclick="toggleMine()">⭐ Mine</span>
 <span class="btn" onclick="loadAll()">↻ Refresh</span>
-<select class="seasonSel" id="seasonSel" onchange="changeSeason()">
-<option value="current">This Season</option>
-<option value="2025">2025</option>
-<option value="2024">2024</option>
-<option value="2023">2023</option>
-<option value="2022">2022</option>
-<option value="2021">2021</option>
-<option value="2020">2020</option>
-<option value="2019">2019</option>
-</select>
+<select class="seasonSel" id="seasonSel" onchange="changeSeason()"></select>
 </div>
 <input class="searchBar" id="search" placeholder="Search players..." oninput="renderTable()">
 <div class="tabs" id="tabs"></div>
@@ -190,6 +181,15 @@ function weeksInSeason(year){
 if(year<=2020)return 16;
 if(year===2021)return 17;
 return 18;
+}
+
+function buildSeasonDropdown(){
+var cur=getSeason();
+var h='<option value="current">This Season ('+cur+')</option>';
+for(var y=cur-1;y>=cur-7;y--){
+h+='<option value="'+y+'">'+y+'</option>';
+}
+document.getElementById("seasonSel").innerHTML=h;
 }
 
 function scorePlayer(s){
@@ -406,6 +406,7 @@ venue:c.venue?c.venue.fullName:""
 
 state.weatherData=await loadAllWeather();
 
+buildSeasonDropdown();
 document.getElementById("ts").textContent="Week "+week+" · "+season+" · Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
 renderTabs();
 renderTable();
@@ -466,7 +467,9 @@ function setTab(t){state.tab=t;renderTabs();renderTable();}
 
 function renderTable(){
 var search=(document.getElementById("search").value||"").toLowerCase();
-var playerArr=Object.keys(state.players).map(function(pid){
+var playerArr=Object.keys(state.players).filter(function(pid){
+return state.players[pid].active;
+}).map(function(pid){
 var p=state.players[pid];
 return{pid:pid,first:p.first_name,last:p.last_name,team:p.team,pos:p.position,fp:p.fantasy_positions||[]};
 });
@@ -547,7 +550,7 @@ var shown={};
 state.roster.forEach(function(name){
 var found=Object.keys(state.players).find(function(pid){
 var p=state.players[pid];
-return p&&(p.first_name+" "+p.last_name)===name;
+return p&&p.active&&(p.first_name+" "+p.last_name)===name;
 });
 if(!found)return;
 var p=state.players[found];
@@ -576,7 +579,7 @@ h+='<div class="gPlayers">';
 state.roster.forEach(function(rn){
 var fp=Object.keys(state.players).find(function(pid){
 var pl=state.players[pid];
-return pl&&(pl.first_name+" "+pl.last_name)===rn;
+return pl&&pl.active&&(pl.first_name+" "+pl.last_name)===rn;
 });
 if(!fp||state.players[fp].team!==team)return;
 var pl=state.players[fp];
@@ -690,8 +693,8 @@ function rosterAutocomplete(){
 var v=document.getElementById("rosterInput").value.toLowerCase();
 if(v.length<2){document.getElementById("rosterSuggest").innerHTML="";return;}
 var matches=Object.keys(state.players).filter(function(pid){
-var p=state.players[pid];
-return p&&(p.first_name+" "+p.last_name).toLowerCase().indexOf(v)>=0;
+if(!state.players[pid].active)return false;
+return state.players[pid]&&(state.players[pid].first_name+" "+state.players[pid].last_name).toLowerCase().indexOf(v)>=0;
 }).slice(0,5).map(function(pid){
 var p=state.players[pid];
 return p.first_name+" "+p.last_name;
@@ -711,6 +714,7 @@ document.querySelectorAll(".modal").forEach(function(m){
 m.addEventListener("click",function(e){if(e.target===m)hideModals();});
 });
 
+buildSeasonDropdown();
 loadAll();
 </script>
 </body>
