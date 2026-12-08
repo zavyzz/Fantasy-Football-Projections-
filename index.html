@@ -26,8 +26,9 @@ th .arrow{font-size:10px;margin-left:2px}
 td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.05)}
 tr.myPlayer{background:rgba(100,150,255,0.08)}
 tr.myPlayer td:first-child{border-left:3px solid #6af}
-.pName{font-weight:600;white-space:nowrap;cursor:pointer;color:#8af}
-.pName:active{color:#fff}
+.pName{font-weight:600;white-space:nowrap}
+.pName span{color:#8af;cursor:pointer;display:inline-block;min-height:24px;touch-action:manipulation;-webkit-tap-highlight-color:rgba(100,150,255,0.3)}
+.pName span:active{color:#fff}
 .pTeam{color:#888;font-size:12px}
 .pPos{color:#fa0;font-size:11px;font-weight:700}
 .proj{color:#4f4}
@@ -72,11 +73,11 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 .ret{border-left:4px solid #88f}
 .canopy{border-left:4px solid #aa8}
 .legend{font-size:11px;color:#666;margin-top:6px;text-align:center}
-.playerModal .pmRow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #223;font-size:14px}
-.playerModal .pmRow .pmLabel{color:#888}
-.playerModal .pmRow .pmVal{font-weight:600}
-.playerModal .pmSec{margin-top:16px;padding-top:12px;border-top:1px solid #334}
-.playerModal .pmSec h4{font-size:13px;color:#8af;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.5px}
+.pmRow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #223;font-size:14px}
+.pmRow .pmLabel{color:#888}
+.pmRow .pmVal{font-weight:600}
+.pmSec{margin-top:16px;padding-top:12px;border-top:1px solid #334}
+.pmSec h4{font-size:13px;color:#8af;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.5px}
 </style>
 </head>
 <body>
@@ -147,7 +148,7 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 </div>
 
 <div class="modal" id="playerModal">
-<div class="modalBox playerModal" id="playerModalContent"></div>
+<div class="modalBox" id="playerModalContent"></div>
 </div>
 
 <script>
@@ -521,9 +522,7 @@ if(INDOOR[t])return;
 teamsToFetch.push(t);
 });
 if(!teamsToFetch.length)return data;
-
 var today=new Date().toISOString().slice(0,10);
-
 for(var i=0;i<teamsToFetch.length;i++){
 var t=teamsToFetch[i];
 var game=state.games.find(function(g){return g.home===t||g.away===t;});
@@ -629,8 +628,8 @@ if(wdata&&wdata.sc>0){
 wxPct=weatherAdjustPct(p.pos,wdata.sc);
 }
 var adjProj=proj*(1-wxPct);
-h+='<tr class="'+(isMine?"myPlayer":"")+'">';
-h+='<td class="pName" onclick="showPlayerModal(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</td>';
+h+='<tr class="'+(isMine?"myPlayer")+'">';
+h+='<td class="pName"><span onclick="showPlayerModal(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</span></td>';
 h+='<td class="pPos">'+(p.fp?p.fp.join("/"):p.pos)+'</td>';
 h+='<td class="pTeam">'+p.team+'</td>';
 h+='<td class="proj">'+proj.toFixed(1)+'</td>';
@@ -679,31 +678,31 @@ h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal
 h+='</div>';
 
 h+='<div class="pmSec"><h4>📅 '+prev1+'</h4>';
-h+='<div class="pmRow"><span class="pmLabel">Season Total</span><span class="pmVal" style="color:#88f">'+getSeasonTotal(pid,prev1)+'</span></div>';
-h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#88f">'+getSeasonAvg(pid,prev1)+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Season Total</span><span class="pmVal" style="color:#88f">'+getPastSeasonTotal(pid,prev1)+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#88f">'+getPastSeasonAvg(pid,prev1)+'</span></div>';
 h+='</div>';
 
 h+='<div class="pmSec"><h4>📅 '+prev2+'</h4>';
-h+='<div class="pmRow"><span class="pmLabel">Season Total</span><span class="pmVal" style="color:#88f">'+getSeasonTotal(pid,prev2)+'</span></div>';
-h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#88f">'+getSeasonAvg(pid,prev2)+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Season Total</span><span class="pmVal" style="color:#88f">'+getPastSeasonTotal(pid,prev2)+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#88f">'+getPastSeasonAvg(pid,prev2)+'</span></div>';
 h+='</div>';
 
 document.getElementById("playerModalContent").innerHTML=h;
 document.getElementById("playerModal").classList.add("show");
 }
 
-function getSeasonTotal(pid,season){
-var ss=state.seasonStats[pid];
-if(season===getSeason()&&ss)return ss.total.toFixed(0);
+function getPastSeasonTotal(pid,season){
+if(state.prevSeason===season){
 var ps=state.prevSeasonStats[pid];
-if(state.prevSeason===season&&ps)return ps.total.toFixed(0);
+if(ps)return ps.total.toFixed(0);
+}
 return"–";
 }
-function getSeasonAvg(pid,season){
-var ss=state.seasonStats[pid];
-if(season===getSeason()&&ss&&ss.weeks>0)return(ss.total/ss.weeks).toFixed(1);
+function getPastSeasonAvg(pid,season){
+if(state.prevSeason===season){
 var ps=state.prevSeasonStats[pid];
-if(state.prevSeason===season&&ps&&ps.weeks>0)return(ps.total/ps.weeks).toFixed(1);
+if(ps&&ps.weeks>0)return(ps.total/ps.weeks).toFixed(1);
+}
 return"–";
 }
 
@@ -778,4 +777,26 @@ document.getElementById("scXp").value=s.xp;
 document.getElementById("scFg").value=s.fg;
 document.getElementById("scFg40").value=s.fg40;
 document.getElementById("scFg50").value=s.fg50;
-document   
+document.getElementById("scDefTd").value=s.defTd;
+document.getElementById("scDefTo").value=s.defTo;
+document.getElementById("scDef0").value=s.def0;
+document.getElementById("scDef7").value=s.def7;
+document.getElementById("scDef14").value=s.def14;
+document.getElementById("scDef21").value=s.def21;
+document.getElementById("settingsModal").classList.add("show");
+}
+
+function saveSettings(){
+state.ppr=parseFloat(document.getElementById("pprSelect").value);
+state.superflex=document.getElementById("flexSelect").value;
+state.score={
+passYd:parseFloat(document.getElementById("scPassYd").value)||DEFAULT_SCORE.passYd,
+passTd:parseFloat(document.getElementById("scPassTd").value)||DEFAULT_SCORE.passTd,
+int:parseFloat(document.getElementById("scInt").value)||DEFAULT_SCORE.int,
+rushYd:parseFloat(document.getElementById("scRushYd").value)||DEFAULT_SCORE.rushYd,
+rushTd:parseFloat(document.getElementById("scRushTd").value)||DEFAULT_SCORE.rushTd,
+recvYd:parseFloat(document.getElementById("scRecvYd").value)||DEFAULT_SCORE.recvYd,
+recvTd:parseFloat(document.getElementById("scRecvTd").value)||DEFAULT_SCORE.recvTd,
+twoPt:parseFloat(document.getElementById("scTwoPt").value)||DEFAULT_SCORE.twoPt,
+fumble:parseFloat(document.getElementById("scFumble").value)||DEFAULT_SCORE.fumble,
+safety:parseFloat(document   
