@@ -224,6 +224,16 @@ pts+=(s.pts_allow_21_27||0)*sc.def21;
 return pts;
 }
 
+function getProjPts(pid){
+var s=state.projections[pid];
+if(!s)return 0;
+if(state.ppr===1)return s.pts_ppr||scorePlayer(s);
+if(state.ppr===0.5)return s.pts_half_ppr||scorePlayer(s);
+if(state.ppr===0)return s.pts_std||scorePlayer(s);
+if(state.ppr===2)return (s.pts_ppr||scorePlayer(s))+(s.rec||0);
+return scorePlayer(s);
+}
+
 function windLabel(wd,wdDir,abbr){
 if(wd<5)return"";
 var axis=FIELD_AXIS[abbr];
@@ -361,7 +371,7 @@ function getSortVal(p,col){
 if(col==="name")return(p.first+" "+p.last).toLowerCase();
 if(col==="pos")return p.fp?p.fp[0]||"":p.pos;
 if(col==="team")return p.team;
-if(col==="proj")return state.projections[p.pid]?scorePlayer(state.projections[p.pid]):0;
+if(col==="proj")return getProjPts(p.pid);
 if(col==="avg"){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}
 if(col==="prev"){var ps=state.prevSeasonStats[p.pid];return ps&&ps.weeks>0?(ps.total/ps.weeks):0;}
 if(col==="wx"){var wdata=state.weatherData[p.team];if(!wdata||!wdata.sc)return 0;return weatherAdjustPct(p.pos,wdata.sc);}
@@ -374,7 +384,6 @@ document.getElementById("myGames").innerHTML="";
 var season=getSeason();
 var week=getWeek();
 
-// Players with 24h cache expiry
 var pc="ffPlayers_"+season;
 var pcTs="ffPlayersTs_"+season;
 var pd=null,cacheTs=0;
@@ -389,7 +398,6 @@ localStorage.setItem(pcTs,String(Date.now()));
 }
 state.players=pd;
 
-// Projections
 var proj;
 try{
 var pr=await fetch("https://api.sleeper.com/projections/nfl/"+season+"/"+week+"?season_type=regular");
@@ -413,11 +421,9 @@ state.projections[pid]=d.stats||d;
 });
 }
 
-// Season stats
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading season stats...</div>';
 state.seasonStats=await fetchSeasonStats(season,week);
 
-// Schedule from ESPN (same as weather app)
 var sb;
 try{
 sb=await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week).then(r=>r.json());
@@ -442,7 +448,6 @@ venue:c.venue?c.venue.fullName:""
 });
 });
 
-// Weather (one call per game, same as weather app)
 state.weatherData=await loadAllWeather();
 
 buildSeasonDropdown();
@@ -556,7 +561,7 @@ h+='</tr>';
 filtered.forEach(function(p){
 var name=p.first+" "+p.last;
 var isMine=state.roster.indexOf(name)>=0;
-var proj=state.projections[p.pid]?scorePlayer(state.projections[p.pid]):0;
+var proj=getProjPts(p.pid);
 var ss=state.seasonStats[p.pid];
 var seasonAvg=ss&&ss.weeks>0?(ss.total/ss.weeks):0;
 var ps=state.prevSeasonStats[p.pid];
@@ -574,7 +579,7 @@ h+='<td class="pTeam">'+p.team+'</td>';
 h+='<td class="proj">'+proj.toFixed(1)+'</td>';
 h+='<td class="actual">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</td>';
 if(state.prevSeason)h+='<td class="prevSeason">'+(prevAvg?prevAvg.toFixed(1):"–")+'</td>';
-h+='<td class="wxAdj">'+(wxPct>0?"-"+(wxPct*100).toFixed(0)+"% → "+adjProj.toFixed(1):"–")+'</td>';
+h+='<td class="wxAdj">'+(wxPct>0?adjProj.toFixed(1):"–")+'</td>';
 h+='</tr>';
 });
 h+='</table>';
@@ -623,7 +628,7 @@ return pl&&pl.active&&pl.team&&(pl.first_name+" "+pl.last_name)===rn;
 if(!fp||state.players[fp].team!==team)return;
 var pl=state.players[fp];
 var pos=pl.fp?pl.fp.join("/"):pl.pos;
-var proj=state.projections[fp]?scorePlayer(state.projections[fp]):0;
+var proj=getProjPts(fp);
 var wxPct=weatherAdjustPct(pos,wdata.sc||0);
 var adjProj=proj*(1-wxPct);
 h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+pos+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
