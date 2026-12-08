@@ -337,23 +337,13 @@ return store;
 }
 
 async function fetchSeasonProjections(season){
-var totalWeeks=weeksInSeason(season);
 var store={};
-for(var w=1;w<=totalWeeks;w++){
-var weekData=null;
 try{
-var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",10000);
+var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"?season_type=regular",15000);
 if(!r.ok)throw r.status;
-weekData=await r.json();
-}catch(e){
-try{
-var r2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+w+"?season_type=regular",10000);
-weekData=await r2.json();
-}catch(e2){}
-}
-if(!weekData)continue;
-if(Array.isArray(weekData)){
-weekData.forEach(function(entry){
+var data=await r.json();
+if(Array.isArray(data)){
+data.forEach(function(entry){
 var pid=entry.player_id;
 if(!pid)return;
 var s=entry.stats||entry;
@@ -361,17 +351,16 @@ if(!store[pid])store[pid]={total:0,weeks:0};
 store[pid].total+=getProjPts(s);
 store[pid].weeks++;
 });
-}else if(typeof weekData==="object"&&weekData!==null){
-Object.keys(weekData).forEach(function(pid){
-var d=weekData[pid];
+}else if(typeof data==="object"&&data){
+Object.keys(data).forEach(function(pid){
+var d=data[pid];
 var s=d.stats||d;
 if(!store[pid])store[pid]={total:0,weeks:0};
 store[pid].total+=getProjPts(s);
 store[pid].weeks++;
 });
 }
-await new Promise(function(r){setTimeout(r,200);});
-}
+}catch(e){}
 return store;
 }
 
@@ -435,7 +424,7 @@ if(col==="proj")return getProjPts(state.projections[p.pid]);
 if(col==="sproj"){var sp=state.seasonProjections[p.pid];return sp?sp.total:0;}
 if(col==="avg"){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}
 if(col==="prev"){var ps=state.prevSeasonStats[p.pid];return ps&&ps.weeks>0?(ps.total/ps.weeks):0;}
-if(col==="wx"){var wdata=state.weatherData[p.team];if(!wdata||!wdata.sc)return 0;return weatherAdjustPct(p.pos,wdata.sc);}
+if(col==="wx"){var wdata=state.weatherData[p.team];if(!wdata||!wdata.sc)return 0;var fp=p.fp||[];return weatherAdjustPct(fp.length?fp[0]:p.pos,wdata.sc);}
 return 0;
 }
 
@@ -664,7 +653,8 @@ var prevAvg=ps&&ps.weeks>0?(ps.total/ps.weeks):0;
 var wxPct=0;
 var wdata=state.weatherData[p.team];
 if(wdata&&wdata.sc>0){
-wxPct=weatherAdjustPct(p.pos,wdata.sc);
+var fp=p.fp||[];
+wxPct=weatherAdjustPct(fp.length?fp[0]:p.pos,wdata.sc);
 }
 var adjProj=proj*(1-wxPct);
 h+='<tr class="'+(isMine?"myPlayer":"")+'">';
@@ -713,11 +703,13 @@ h+='<div style="color:#888;font-size:13px;margin-bottom:12px">'+(fp.length?fp.jo
 h+='<div class="pmSec"><h4>📅 This Season ('+curSeason+')</h4>';
 h+='<div class="pmRow"><span class="pmLabel">Week '+getWeek()+' Projection</span><span class="pmVal" style="color:#4f4">'+proj.toFixed(1)+'</span></div>';
 var wdata=state.weatherData[team];
-if(wdata&&wdata.sc>0){
-var wxPct=weatherAdjustPct(pos,wdata.sc);
+if(wdata){
+var wxPct=weatherAdjustPct(pos,wdata.sc||0);
 if(wxPct>0){
 var adjP=proj*(1-wxPct);
 h+='<div class="pmRow"><span class="pmLabel">Wk Proj Wx Adj</span><span class="pmVal" style="color:#f66">'+adjP.toFixed(1)+'</span></div>';
+}else{
+h+='<div class="pmRow"><span class="pmLabel">Wx ('+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph)</span><span class="pmVal" style="color:#4a4">No adj</span></div>';
 }
 }
 h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
@@ -785,15 +777,15 @@ if(wdata.isRet)h+='<div class="gRoof">Roof likely '+(wdata.rs==="closed"?"closed
 if(wdata.isCanopy)h+='<div class="gRoof">Canopy – rain blocked, wind applies</div>';
 h+='<div class="gPlayers">';
 state.roster.forEach(function(rn){
-var fp=Object.keys(state.players).find(function(pid){
+var fp2=Object.keys(state.players).find(function(pid){
 var pl=state.players[pid];
 return pl&&pl.active&&pl.team&&(pl.first_name+" "+pl.last_name)===rn;
 });
-if(!fp||state.players[fp].team!==team)return;
-var pl=state.players[fp];
+if(!fp2||state.players[fp2].team!==team)return;
+var pl=state.players[fp2];
 var pfp=pl.fantasy_positions||[];
 var pos=pfp.length?pfp[0]:pl.position;
-var proj=getProjPts(state.projections[fp]);
+var proj=getProjPts(state.projections[fp2]);
 var wxPct=weatherAdjustPct(pos,wdata.sc||0);
 var adjProj=proj*(1-wxPct);
 h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+(pfp.length?pfp.join("/"):pl.position)+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
