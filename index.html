@@ -153,12 +153,12 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 
 <script>
 var POSITIONS=["All","QB","RB","WR","TE","D/ST","K"];
-var S={"ARI":[33.53,-112.26],"ATL":[33.76,-84.39],"BAL":[39.28,-76.62],"BUF":[42.96,-78.74],"CAR":[35.23,-80.85],"CHI":[41.86,-87.62],"CIN":[39.10,-84.51],"CLE":[41.50,-81.68],"DAL":[32.7478,-97.0928],"DEN":[39.74,-104.99],"DET":[42.34,-83.05],"GB":[43.07,-89.48],"HOU":[29.76,-95.38],"IND":[39.76,-86.16],"JAX":[30.32,-81.66],"KC":[39.12,-94.52],"LAC":[33.95,-118.34],"LAR":[33.95,-118.34],"MIA":[25.96,-80.24],"MIN":[44.98,-93.26],"NE":[42.09,-71.26],"TEN":[36.17,-86.78],"NYG":[40.81,-74.07],"NYJ":[40.81,-74.07],"PHI":[39.90,-75.25],"PIT":[40.45,-79.99],"SEA":[47.60,-122.33],"SF":[37.40,-121.97],"TB":[27.98,-82.41],"LV":[36.09,-115.18],"WAS":[38.9078,-76.8644]};
-var FIELD_AXIS={"ARI":135,"ATL":90,"BAL":112,"BUF":65,"CAR":132,"CHI":5,"CIN":135,"CLE":119,"DAL":70,"DEN":0,"DET":90,"GB":0,"HOU":5,"IND":20,"JAX":16,"KC":135,"LAC":10,"LAR":10,"MIA":90,"MIN":90,"NE":135,"TEN":156,"NYG":166,"NYJ":166,"PHI":10,"PIT":158,"SEA":0,"SF":151,"TB":0,"LV":0,"WAS":135};
+var S={"ARI":[33.53,-112.26],"ATL":[33.76,-84.40],"BAL":[39.28,-76.62],"BUF":[42.77,-78.79],"CAR":[35.23,-80.85],"CHI":[41.86,-87.62],"CIN":[39.10,-84.52],"CLE":[41.51,-81.70],"DAL":[32.75,-97.09],"DEN":[39.74,-105.02],"DET":[42.34,-83.05],"GB":[44.50,-88.06],"HOU":[29.68,-95.41],"IND":[39.76,-86.16],"JAX":[30.32,-81.64],"KC":[39.05,-94.48],"LAC":[33.95,-118.34],"LAR":[33.95,-118.34],"MIA":[25.96,-80.24],"MIN":[44.97,-93.26],"NE":[42.09,-71.26],"TEN":[36.17,-86.78],"NYG":[40.81,-74.08],"NYJ":[40.81,-74.08],"PHI":[39.90,-75.17],"PIT":[40.45,-80.00],"SEA":[47.60,-122.33],"SF":[37.40,-121.97],"TB":[27.98,-82.50],"LV":[36.09,-115.17],"NO":[29.95,-90.08],"WAS":[38.91,-76.86]};
+var FIELD_AXIS={"ARI":135,"ATL":90,"BAL":110,"BUF":7,"CAR":132,"CHI":5,"CIN":141,"CLE":119,"DAL":70,"DEN":0,"DET":90,"GB":0,"HOU":5,"IND":20,"JAX":16,"KC":135,"LAC":10,"LAR":10,"MIA":90,"MIN":90,"NE":135,"TEN":156,"NYG":167,"NYJ":167,"PHI":10,"PIT":158,"SEA":0,"SF":151,"TB":0,"LV":0,"NO":90,"WAS":119};
 var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
 var CANOPY={"LAC":1,"LAR":1};
 var RETRACTABLE={"ARI":1,"ATL":1,"DAL":1,"HOU":1,"IND":1};
-var VENUES={"ARI":"State Farm Stadium","ATL":"Mercedes-Benz Stadium","BAL":"M&T Bank Stadium","BUF":"Highmark Stadium","CAR":"Bank of America Stadium","CHI":"Soldier Field","CIN":"Paycor Stadium","CLE":"Huntington Bank Field","DAL":"AT&T Stadium","DEN":"Empower Field at Mile High","DET":"Ford Field","GB":"Lambeau Field","HOU":"NRG Stadium","IND":"Lucas Oil Stadium","JAX":"EverBank Stadium","KC":"Arrowhead Stadium","LAC":"SoFi Stadium","LAR":"SoFi Stadium","MIA":"Hard Rock Stadium","MIN":"U.S. Bank Stadium","NE":"Gillette Stadium","NO":"Allegiant Stadium","NYG":"MetLife Stadium","NYJ":"MetLife Stadium","PHI":"Lincoln Financial Field","PIT":"Acrisure Stadium","SEA":"Lumen Field","SF":"Levi's Stadium","TB":"Raymond James Stadium","LV":"Allegiant Stadium","WAS":"Northwest Stadium"};
+var VENUES={"ARI":"State Farm Stadium","ATL":"Mercedes-Benz Stadium","BAL":"M&T Bank Stadium","BUF":"Highmark Stadium","CAR":"Bank of America Stadium","CHI":"Soldier Field","CIN":"Paycor Stadium","CLE":"Huntington Bank Field","DAL":"AT&T Stadium","DEN":"Empower Field at Mile High","DET":"Ford Field","GB":"Lambeau Field","HOU":"NRG Stadium","IND":"Lucas Oil Stadium","JAX":"EverBank Stadium","KC":"Arrowhead Stadium","LAC":"SoFi Stadium","LAR":"SoFi Stadium","MIA":"Hard Rock Stadium","MIN":"U.S. Bank Stadium","NE":"Gillette Stadium","NO":"Caesars Superdome","NYG":"MetLife Stadium","NYJ":"MetLife Stadium","PHI":"Lincoln Financial Field","PIT":"Acrisure Stadium","SEA":"Lumen Field","SF":"Levi's Stadium","TB":"Raymond James Stadium","LV":"Allegiant Stadium","WAS":"Northwest Stadium"};
 var WX_MAX={qb:27,wr:22,te:18,rb:9};
 var DEFAULT_SCORE={passYd:4,passTd:4,int:-2,rushYd:1,rushTd:6,recvYd:1,recvTd:6,twoPt:2,fumble:-2,safety:2,xp:1,fg:3,fg40:3,fg50:5,defTd:6,defTo:2,def0:10,def7:7,def14:4,def21:1};
 
@@ -185,9 +185,13 @@ loaded:false
 
 function fetchWithTimeout(url,ms){
 return new Promise(function(resolve,reject){
-var r=fetch(url);
-var t=setTimeout(function(){reject("timeout");},ms||15000);
-r.then(function(res){clearTimeout(t);resolve(res);}).catch(function(e){clearTimeout(t);reject(e);});
+var settled=false;
+var t=setTimeout(function(){if(!settled){settled=true;reject(new Error("timeout"));}},ms||15000);
+fetch(url).then(function(res){
+if(!settled){settled=true;clearTimeout(t);resolve(res);}
+}).catch(function(e){
+if(!settled){settled=true;clearTimeout(t);reject(e);}
+});
 });
 }
 
@@ -205,6 +209,19 @@ function weeksInSeason(year){
 if(year<=2020)return 16;
 if(year===2021)return 17;
 return 18;
+}
+
+async function getCurrentWeekAndSeason(){
+try{
+var r=await fetchWithTimeout("https://api.sleeper.app/v1/state/nfl",10000);
+var d=await r.json();
+return{season:d.season,week:d.week};
+}catch(e){
+var season=getSeason();
+var start=new Date(season,8,7);
+var days=Math.floor((new Date()-start)/86400000);
+return{season:season,week:Math.max(1,Math.min(18,Math.ceil(days/7)))};
+}
 }
 
 function buildSeasonDropdown(){
@@ -336,14 +353,15 @@ addStat(store,pid,s);
 return store;
 }
 
-async function fetchSeasonProjections(season){
+async function fetchSeasonProjections(season,upToWeek){
 var store={};
+for(var w=1;w<=upToWeek;w++){
 try{
-var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"?season_type=regular",15000);
-if(!r.ok)throw r.status;
+var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",15000);
+if(!r.ok)continue;
 var data=await r.json();
-if(Array.isArray(data)){
-data.forEach(function(entry){
+var arr=Array.isArray(data)?data:Object.values(data||{});
+arr.forEach(function(entry){
 var pid=entry.player_id;
 if(!pid)return;
 var s=entry.stats||entry;
@@ -351,16 +369,10 @@ if(!store[pid])store[pid]={total:0,weeks:0};
 store[pid].total+=getProjPts(s);
 store[pid].weeks++;
 });
-}else if(typeof data==="object"&&data){
-Object.keys(data).forEach(function(pid){
-var d=data[pid];
-var s=d.stats||d;
-if(!store[pid])store[pid]={total:0,weeks:0};
-store[pid].total+=getProjPts(s);
-store[pid].weeks++;
-});
+}catch(e){
+console.warn("Season proj week "+w+" failed:",e);
 }
-}catch(e){}
+}
 return store;
 }
 
@@ -431,8 +443,10 @@ return 0;
 async function loadAll(){
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading...</div>';
 document.getElementById("myGames").innerHTML="";
-var season=getSeason();
-var week=getWeek();
+
+var cur=await getCurrentWeekAndSeason();
+var season=cur.season;
+var week=cur.week;
 
 var pc="ffPlayers_"+season;
 var pcTs="ffPlayersTs_"+season;
@@ -459,7 +473,10 @@ proj=await pr.json();
 try{
 var pr2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+week+"?season_type=regular",15000);
 proj=await pr2.json();
-}catch(e2){proj=[];}
+}catch(e2){
+console.warn("Both projection endpoints failed for week",week);
+proj=[];
+}
 }
 state.projections={};
 if(Array.isArray(proj)){
@@ -477,7 +494,7 @@ document.getElementById("tableWrap").innerHTML='<div class="loading">Loading sta
 var spCache="ffSeasonProj_"+season+"_"+state.ppr;
 var spCached=null;
 try{spCached=JSON.parse(localStorage.getItem(spCache)||"null");}catch(e){}
-var statsAndProj=spCached?Promise.resolve(spCached):fetchSeasonProjections(season).then(function(sp){
+var statsAndProj=spCached?Promise.resolve(spCached):fetchSeasonProjections(season,week).then(function(sp){
 try{localStorage.setItem(spCache,JSON.stringify(sp));}catch(e){}
 return sp;
 });
@@ -544,39 +561,48 @@ state.loaded=true;
 
 async function loadAllWeather(){
 var data={};
-var teamsToFetch=[];
+var today=new Date().toISOString().slice(0,10);
+var promises=[];
+
 Object.keys(S).forEach(function(t){
 if(INDOOR[t])return;
-teamsToFetch.push(t);
-});
-if(!teamsToFetch.length)return data;
-var today=new Date().toISOString().slice(0,10);
-for(var i=0;i<teamsToFetch.length;i++){
-var t=teamsToFetch[i];
 var game=state.games.find(function(g){return g.home===t||g.away===t;});
-if(!game)continue;
+if(!game)return;
 var co=S[t];
-if(!co)continue;
+if(!co)return;
 var ds=game.date.toISOString().slice(0,10);
 var api=ds<today?"/v1/archive/":"/v1/forecast/";
-var wu="https://api.open-meteo.com"+api+"?latitude="+co[0]+"&longitude="+co[1]+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date="+ds+"&end_date="+ds;
-try{
-var w=await fetch(wu).then(r=>r.json());
+var wu="https://api.open-meteo.com"+api+"?latitude="+co[0]+"&longitude="+co[1]+
+"&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode"+
+"&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date="+ds+"&end_date="+ds;
+
+promises.push(fetch(wu).then(function(r){return r.json();}).then(function(w){
 var hh=w.hourly;
-if(!hh)continue;
-var idx=getHourIdx(hh,game.date);
-var temp=hh.temperature_2m[idx]||0;
-var wd=hh.wind_speed_10m[idx]||0;
-var wdDir=hh.wind_direction_10m[idx]||0;
-var p=hh.precipitation_probability[idx]||0;
-var wc=hh.weathercode[idx]||0;
+if(!hh)return;
+var ko=game.date.getTime();
+var idx1=getHourIdx(hh,game.date);
+var idx2=getHourIdx(hh,new Date(ko+75*60000));
+var idx3=getHourIdx(hh,new Date(ko+180*60000));
+var temp=(hh.temperature_2m[idx1]+hh.temperature_2m[idx2]+hh.temperature_2m[idx3])/3;
+var wd=(hh.wind_speed_10m[idx1]+hh.wind_speed_10m[idx2]+hh.wind_speed_10m[idx3])/3;
+var p=(hh.precipitation_probability[idx1]+hh.precipitation_probability[idx2]+hh.precipitation_probability[idx3])/3;
+var r1=hh.wind_direction_10m[idx1]*Math.PI/180;
+var r2=hh.wind_direction_10m[idx2]*Math.PI/180;
+var r3=hh.wind_direction_10m[idx3]*Math.PI/180;
+var wdDir=Math.atan2(Math.sin(r1)+Math.sin(r2)+Math.sin(r3),Math.cos(r1)+Math.cos(r2)+Math.cos(r3))*180/Math.PI;
+if(wdDir<0)wdDir+=360;
+var wc=hh.weathercode[idx2]||0;
 var isRet=!!RETRACTABLE[t];
 var isCanopy=!!CANOPY[t];
 var rs=isRet?roofStatus(temp,wd,p):"";
 var sc=(isRet&&rs==="closed")?0:weatherScore(temp,wd,p);
 data[t]={temp:temp,wd:wd,wdDir:wdDir,p:p,wc:wc,rs:rs,sc:sc,isRet:isRet,isCanopy:isCanopy,game:game};
-}catch(e){}
-}
+}).catch(function(e){
+console.warn("Weather fetch failed for "+t+":",e);
+}));
+});
+
+await Promise.all(promises);
 return data;
 }
 
@@ -772,7 +798,7 @@ else cl=wdata.sc>=5?"bad":wdata.sc>=3?"warn":"ok";
 h+='<div class="gameCard '+cl+'">';
 h+='<span class="gTeam">'+team+'</span> <span class="gOpp">at '+opp+' · '+ko+'</span>';
 h+='<div class="gVenue">📍 '+(g.venue||VENUES[team]||'')+'</div>';
-h+='<div class="gWx">🌡 '+Math.round(wdata.temp)+'°F · 💨 '+Math.round(wdata.wd)+' mph'+windLabel(wdata.wd,wdata.wdDir,team)+' · 🌧 '+wdata.p+'%</div>';
+h+='<div class="gWx">🌡 '+Math.round(wdata.temp)+'°F · 💨 '+Math.round(wdata.wd)+' mph'+windLabel(wdata.wd,wdata.wdDir,team)+' · 🌧 '+Math.round(wdata.p)+'%</div>';
 if(wdata.isRet)h+='<div class="gRoof">Roof likely '+(wdata.rs==="closed"?"closed":"open")+'</div>';
 if(wdata.isCanopy)h+='<div class="gRoof">Canopy – rain blocked, wind applies</div>';
 h+='<div class="gPlayers">';
