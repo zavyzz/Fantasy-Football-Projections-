@@ -78,6 +78,12 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 .pmRow .pmVal{font-weight:600}
 .pmSec{margin-top:16px;padding-top:12px;border-top:1px solid #334}
 .pmSec h4{font-size:13px;color:#8af;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.5px}
+.wxDetail{background:rgba(255,100,100,0.08);border:1px solid rgba(255,100,100,0.2);border-radius:8px;padding:10px;margin:8px 0;font-size:13px}
+.wxDetail .wxTitle{color:#f66;font-weight:700;margin-bottom:6px}
+.wxDetail .wxLine{color:#ccc;margin:3px 0}
+.wxDetail .wxLine span{color:#fff;font-weight:600}
+.wxBoost{background:rgba(100,255,100,0.08);border-color:rgba(100,255,100,0.2)}
+.wxBoost .wxTitle{color:#4f4}
 </style>
 </head>
 <body>
@@ -159,8 +165,8 @@ var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
 var CANOPY={"LAC":1,"LAR":1};
 var RETRACTABLE={"ARI":1,"ATL":1,"DAL":1,"HOU":1,"IND":1};
 var VENUES={"ARI":"State Farm Stadium","ATL":"Mercedes-Benz Stadium","BAL":"M&T Bank Stadium","BUF":"Highmark Stadium","CAR":"Bank of America Stadium","CHI":"Soldier Field","CIN":"Paycor Stadium","CLE":"Huntington Bank Field","DAL":"AT&T Stadium","DEN":"Empower Field at Mile High","DET":"Ford Field","GB":"Lambeau Field","HOU":"NRG Stadium","IND":"Lucas Oil Stadium","JAX":"EverBank Stadium","KC":"Arrowhead Stadium","LAC":"SoFi Stadium","LAR":"SoFi Stadium","MIA":"Hard Rock Stadium","MIN":"U.S. Bank Stadium","NE":"Gillette Stadium","NO":"Caesars Superdome","NYG":"MetLife Stadium","NYJ":"MetLife Stadium","PHI":"Lincoln Financial Field","PIT":"Acrisure Stadium","SEA":"Lumen Field","SF":"Levi's Stadium","TB":"Raymond James Stadium","LV":"Allegiant Stadium","WAS":"Northwest Stadium"};
-var WX_MAX={qb:27,wr:22,te:18,rb:9};
-var DEFAULT_SCORE={passYd:4,passTd:4,int:-2,rushYd:1,rushTd:6,recvYd:1,recvTd:6,twoPt:2,fumble:-2,safety:2,xp:1,fg:3,fg40:3,fg50:5,defTd:6,defTo:2,def0:10,def7:7,def14:4,def21:1};
+var WX_MAX={qb:35,wr:30,te:22,rb:15,k:20,def:25};
+var DEFAULT_SCORE={passYd:4,passTd:4,int:-2,rushYd:10,rushTd:6,recvYd:10,recvTd:6,twoPt:2,fumble:-2,safety:2,xp:1,fg:3,fg40:3,fg50:5,defTd:6,defTo:2,def0:10,def7:7,def14:4,def21:1};
 
 var state={
 tab:"All",
@@ -180,7 +186,9 @@ games:[],
 mineOnly:false,
 sortCol:"proj",
 sortDir:-1,
-loaded:false
+loaded:false,
+teamDefRaw:{},
+teamDefRank:{}
 };
 
 function fetchWithTimeout(url,ms){
@@ -297,15 +305,44 @@ if(p>50)sc+=3;else if(p>30)sc+=2;else if(p>15)sc+=1;
 return sc;
 }
 
-function weatherAdjustPct(pos,sc){
+function getOpponent(team){
+var game=state.games.find(function(g){return g.home===team||g.away===team;});
+if(!game)return null;
+return game.home===team?game.away:game.home;
+}
+
+function getDefQualityMult(oppTeam){
+if(!oppTeam)return 1;
+var rank=state.teamDefRank[oppTeam];
+if(!rank)return 1;
+var totalTeams=Object.keys(state.teamDefRank).length;
+if(totalTeams<10)return 1;
+var topCutoff=Math.max(8,Math.floor(totalTeams*0.25));
+var botCutoff=Math.floor(totalTeams*0.75);
+if(rank<=topCutoff)return 1.3;
+if(rank>botCutoff)return 0.8;
+return 1.0;
+}
+
+function weatherAdjustPct(pos,sc,oppTeam){
 if(!sc)return 0;
 var maxPct=0;
 if(pos==="QB")maxPct=WX_MAX.qb;
 else if(pos==="WR")maxPct=WX_MAX.wr;
 else if(pos==="TE")maxPct=WX_MAX.te;
 else if(pos==="RB")maxPct=WX_MAX.rb;
+else if(pos==="K")maxPct=WX_MAX.k;
 else return 0;
-return (maxPct/100)*(sc/9);
+var basePct=(maxPct/100)*(sc/9);
+var mult=getDefQualityMult(oppTeam);
+return basePct*mult;
+}
+
+function weatherBoostPct(sc,oppTeam){
+if(!sc)return 0;
+var maxPct=WX_MAX.def;
+var basePct=(maxPct/100)*(sc/9);
+return basePct;
 }
 
 function getHourIdx(hh,target){
@@ -318,7 +355,7 @@ if(diff<bestDiff){bestDiff=diff;bestIdx=i;}
 return bestIdx;
 }
 
-function addStat(store,pid,s){
+function addStat(store,pid,s,entryTeam){
 if(!pid)return;
 if(!store[pid])store[pid]={total:0,weeks:0};
 var pts=scorePlayer(s);
@@ -326,6 +363,24 @@ if(pts!==0||s.rec>0||s.rush_yd>0||s.pass_yd>0){
 store[pid].total+=pts;
 store[pid].weeks++;
 }
+if(entryTeam&&(s.pts_allow_0!==undefined||s.pts_allow_1_6!==undefined||s.pts_allow_7_13!==undefined)){
+if(!state.teamDefRaw[entryTeam])state.teamDefRaw[entryTeam]={ptsAllowed:0,weeks:0};
+state.teamDefRaw[entryTeam].ptsAllowed+=(s.pts_allow_0||0)+(s.pts_allow_1_6||0)+(s.pts_allow_7_13||0)+(s.pts_allow_14_20||0)+(s.pts_allow_21_27||0);
+state.teamDefRaw[entryTeam].weeks++;
+}
+}
+
+function computeDefRanks(){
+var teams=Object.keys(state.teamDefRaw);
+if(!teams.length)return;
+var avgPts={};
+teams.forEach(function(t){
+var d=state.teamDefRaw[t];
+if(d.weeks>0)avgPts[t]=d.ptsAllowed/d.weeks;
+});
+var sorted=Object.keys(avgPts).sort(function(a,b){return avgPts[a]-avgPts[b];});
+state.teamDefRank={};
+sorted.forEach(function(t,i){state.teamDefRank[t]=i+1;});
 }
 
 async function fetchSeasonStats(season,weeks){
@@ -344,13 +399,13 @@ if(Array.isArray(weekData)){
 weekData.forEach(function(entry){
 var pid=entry.player_id;
 var s=entry.stats||entry;
-addStat(store,pid,s);
+addStat(store,pid,s,entry.team);
 });
 }else if(typeof weekData==="object"&&weekData!==null){
 Object.keys(weekData).forEach(function(pid){
 var d=weekData[pid];
 var s=d.stats||d;
-addStat(store,pid,s);
+addStat(store,pid,s,d.team);
 });
 }
 });
@@ -446,11 +501,35 @@ function getSortVal(p,col){
 if(col==="name")return(p.first+" "+p.last).toLowerCase();
 if(col==="pos")return p.fp?p.fp[0]||"":p.pos;
 if(col==="team")return p.team;
-if(col==="proj")return getProjPts(state.projections[p.pid]);
+if(col==="proj"){
+var proj=getProjPts(state.projections[p.pid]);
+var opp=getOpponent(p.team);
+var wdata=state.weatherData[p.team];
+var fp=p.fp||[];
+var pos=fp.length?fp[0]:p.pos;
+if(wdata&&wdata.sc>0){
+if(pos==="DEF"||pos==="D/ST"){
+var boost=weatherBoostPct(wdata.sc,opp);
+return proj*(1+boost);
+}else{
+var adj=weatherAdjustPct(pos,wdata.sc,opp);
+return proj*(1-adj);
+}
+}
+return proj;
+}
 if(col==="sproj"){var sp=state.seasonProjections[p.pid];return sp?sp.total:0;}
 if(col==="avg"){var ss=state.seasonStats[p.pid];return ss&&ss.weeks>0?(ss.total/ss.weeks):0;}
 if(col==="prev"){var ps=state.prevSeasonStats[p.pid];return ps&&ps.weeks>0?(ps.total/ps.weeks):0;}
-if(col==="wx"){var wdata=state.weatherData[p.team];if(!wdata||!wdata.sc)return 0;var fp=p.fp||[];return weatherAdjustPct(fp.length?fp[0]:p.pos,wdata.sc);}
+if(col==="wx"){
+var wdata=state.weatherData[p.team];
+if(!wdata||!wdata.sc)return 0;
+var opp=getOpponent(p.team);
+var fp=p.fp||[];
+var pos=fp.length?fp[0]:p.pos;
+if(pos==="DEF"||pos==="D/ST")return weatherBoostPct(wdata.sc,opp);
+return weatherAdjustPct(pos,wdata.sc,opp);
+}
 return 0;
 }
 
@@ -507,10 +586,12 @@ state.projections[pid]=d.stats||d;
 }
 
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading stats & projections...</div>';
+state.teamDefRaw={};
 var statsAndProj=fetchSeasonProjections(season);
 var results=await Promise.all([fetchSeasonStats(season,week-1),statsAndProj]);
 state.seasonStats=results[0];
 state.seasonProjections=results[1];
+computeDefRanks();
 
 for(var ps=season-1;ps>=season-2;ps--){
 (function(ps){
@@ -698,20 +779,31 @@ var ps=state.prevSeasonStats[p.pid];
 var prevAvg=ps&&ps.weeks>0?(ps.total/ps.weeks):0;
 var wxPct=0;
 var wdata=state.weatherData[p.team];
-if(wdata&&wdata.sc>0){
+var opp=getOpponent(p.team);
 var fp=p.fp||[];
-wxPct=weatherAdjustPct(fp.length?fp[0]:p.pos,wdata.sc);
+var pos=fp.length?fp[0]:p.pos;
+if(wdata&&wdata.sc>0){
+if(pos==="DEF"||pos==="D/ST"){
+wxPct=weatherBoostPct(wdata.sc,opp);
+}else{
+wxPct=weatherAdjustPct(pos,wdata.sc,opp);
 }
-var adjProj=proj*(1-wxPct);
+}
+var adjProj;
+if(pos==="DEF"||pos==="D/ST"){
+adjProj=proj*(1+wxPct);
+}else{
+adjProj=proj*(1-wxPct);
+}
 h+='<tr class="'+(isMine?"myPlayer":"")+'">';
 h+='<td class="pName"><span onclick="showPlayerModal(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</span></td>';
 h+='<td class="pPos">'+(p.fp?p.fp.join("/"):p.pos)+'</td>';
 h+='<td class="pTeam">'+p.team+'</td>';
-h+='<td class="proj">'+proj.toFixed(1)+'</td>';
+h+='<td class="proj">'+proj.toFixed(1)+(wxPct>0?' <span style="color:'+(pos==="DEF"||pos==="D/ST"?"#4f4":"#f66")+';font-size:11px">→'+adjProj.toFixed(1)+'</span>':'')+'</td>';
 h+='<td class="seasonProj">'+(seasonProj?seasonProj.toFixed(0):"–")+'</td>';
 h+='<td class="actual">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</td>';
 if(state.prevSeason)h+='<td class="prevSeason">'+(prevAvg?prevAvg.toFixed(1):"–")+'</td>';
-h+='<td class="wxAdj">'+(wxPct>0?adjProj.toFixed(1):"–")+'</td>';
+h+='<td class="wxAdj">'+(wxPct>0?((pos==="DEF"||pos==="D/ST"?"+":"-")+Math.round(wxPct*100)+'%'):"–")+'</td>';
 h+='</tr>';
 });
 h+='</table>';
@@ -748,16 +840,42 @@ h+='<div style="color:#888;font-size:13px;margin-bottom:12px">'+(fp.length?fp.jo
 
 h+='<div class="pmSec"><h4>📅 This Season ('+curSeason+')</h4>';
 h+='<div class="pmRow"><span class="pmLabel">Week '+getWeek()+' Projection</span><span class="pmVal" style="color:#4f4">'+proj.toFixed(1)+'</span></div>';
+
 var wdata=state.weatherData[team];
-if(wdata){
-var wxPct=weatherAdjustPct(pos,wdata.sc||0);
-if(wxPct>0){
-var adjP=proj*(1-wxPct);
-h+='<div class="pmRow"><span class="pmLabel">Wk Proj Wx Adj</span><span class="pmVal" style="color:#f66">'+adjP.toFixed(1)+'</span></div>';
+if(wdata&&wdata.sc>0){
+var opp=getOpponent(team);
+var oppRank=state.teamDefRank[opp]||null;
+var isDef=(pos==="DEF"||pos==="D/ST");
+
+if(isDef){
+var boost=weatherBoostPct(wdata.sc,opp);
+var adjP=proj*(1+boost);
+h+='<div class="wxDetail wxBoost">';
+h+='<div class="wxTitle">🌧 Weather Boost (D/ST)</div>';
+h+='<div class="wxLine">Conditions: <span>'+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph wind'+windLabel(wdata.wd,wdata.wdDir,team)+', '+Math.round(wdata.p)+'% precip</span></div>';
+h+='<div class="wxLine">Weather score: <span>'+wdata.sc+'/9</span></div>';
+h+='<div class="wxLine">Boost: <span>+'+Math.round(boost*100)+'%</span></div>';
+h+='<div class="wxLine" style="margin-top:6px;border-top:1px solid rgba(100,255,100,0.2);padding-top:6px">Adjusted: <span style="color:#4f4;font-size:16px">'+adjP.toFixed(1)+'</span> <span style="color:#888;font-size:12px">(was '+proj.toFixed(1)+')</span></div>';
+h+='</div>';
 }else{
-h+='<div class="pmRow"><span class="pmLabel">Wx ('+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph)</span><span class="pmVal" style="color:#4a4">No adj</span></div>';
+var wxPct=weatherAdjustPct(pos,wdata.sc,opp);
+var adjP=proj*(1-wxPct);
+var defMult=getDefQualityMult(opp);
+h+='<div class="wxDetail">';
+h+='<div class="wxTitle">⚠️ Weather Adjustment</div>';
+h+='<div class="wxLine">Conditions: <span>'+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph wind'+windLabel(wdata.wd,wdata.wdDir,team)+', '+Math.round(wdata.p)+'% precip</span></div>';
+h+='<div class="wxLine">Weather score: <span>'+wdata.sc+'/9</span></div>';
+if(opp&&oppRank){
+h+='<div class="wxLine">Opponent def rank: <span>#'+oppRank+'</span>'+(defMult>1?' (top def – amplified)':'')+(defMult<1?' (weak def – reduced)':'')+'</div>';
 }
+h+='<div class="wxLine">Adjustment: <span>-'+Math.round(wxPct*100)+'%</span></div>';
+h+='<div class="wxLine" style="margin-top:6px;border-top:1px solid rgba(255,100,100,0.2);padding-top:6px">Adjusted: <span style="color:#f66;font-size:16px">'+adjP.toFixed(1)+'</span> <span style="color:#888;font-size:12px">(was '+proj.toFixed(1)+')</span></div>';
+h+='</div>';
 }
+}else if(wdata){
+h+='<div class="pmRow"><span class="pmLabel">Wx ('+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph)</span><span class="pmVal" style="color:#4a4">No adj needed</span></div>';
+}
+
 h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
 h+='<div class="pmRow"><span class="pmLabel">Actual Total ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonTotal?seasonTotal.toFixed(0):"–")+'</span></div>';
 h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
@@ -843,13 +961,21 @@ var pl=state.players[fp2];
 var pfp=pl.fantasy_positions||[];
 var pos=pfp.length?pfp[0]:pl.position;
 var proj=getProjPts(state.projections[fp2]);
-var wxPct=weatherAdjustPct(pos,wdata.sc||0);
-var adjProj=proj*(1-wxPct);
-h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+(pfp.length?pfp.join("/"):pl.position)+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+(wxPct>0?' <span class="gpAdj">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
+var oppTeam=getOpponent(team);
+var isDef=(pos==="DEF"||pos==="D/ST");
+var adjProj;
+if(isDef){
+var boost=weatherBoostPct(wdata.sc||0,oppTeam);
+adjProj=proj*(1+boost);
+}else{
+var wxPct=weatherAdjustPct(pos,wdata.sc||0,oppTeam);
+adjProj=proj*(1-wxPct);
+}
+h+='<div class="gPlayer"><span class="gpName">'+rn+'</span> <span style="color:#888;font-size:12px">'+(pfp.length?pfp.join("/"):pl.position)+'</span><span class="gpProj">'+proj.toFixed(1)+'</span>'+((isDef?boost>0:weatherAdjustPct(pos,wdata.sc||0,oppTeam)>0)?' <span class="gpAdj" style="color:'+(isDef?"#4f4":"#f66")+'">→ '+adjProj.toFixed(1)+'</span>':'')+'</div>';
 });
 h+='</div></div>';
 });
-h+='<div class="legend">💨 cross = wind across the field (hardest) · along = down the field (easiest)</div>';
+h+='<div class="legend">💨 cross = wind across the field (hardest) · along = down the field (easiest) · D/ST gets boosted in bad weather</div>';
 document.getElementById("myGames").innerHTML=h;
 }
 
