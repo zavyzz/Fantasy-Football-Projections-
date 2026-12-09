@@ -24,7 +24,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th{color:#8af;text-align:left;padding:8px 6px;border-bottom:1px solid #334;position:sticky;top:0;background:#0a0e1a;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;user-select:none;white-space:nowrap}
 th .arrow{font-size:10px;margin-left:2px}
 td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.05)}
+tr:nth-child(even){background:rgba(255,255,255,0.03)}
 tr.myPlayer{background:rgba(100,150,255,0.08)}
+tr.myPlayer:nth-child(even){background:rgba(100,150,255,0.10)}
 tr.myPlayer td:first-child{border-left:3px solid #6af}
 .pName{font-weight:600;white-space:nowrap}
 .pName span{color:#8af;cursor:pointer;display:inline-block;min-height:24px;touch-action:manipulation;-webkit-tap-highlight-color:rgba(100,150,255,0.3)}
@@ -73,6 +75,9 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 .ret{border-left:4px solid #88f}
 .canopy{border-left:4px solid #aa8}
 .legend{font-size:11px;color:#666;margin-top:6px;text-align:center}
+.colLegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px;font-size:11px;color:#888;padding:0 4px}
+.colLegend span{white-space:nowrap}
+.colLegend b{color:#8af;font-weight:600}
 .pmRow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #223;font-size:14px}
 .pmRow .pmLabel{color:#888}
 .pmRow .pmVal{font-weight:600}
@@ -84,6 +89,11 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 .wxDetail .wxLine span{color:#fff;font-weight:600}
 .wxBoost{background:rgba(100,255,100,0.08);border-color:rgba(100,255,100,0.2)}
 .wxBoost .wxTitle{color:#4f4}
+th.sticky1,td.sticky1{position:sticky;left:0;background:#0a0e1a;z-index:2;min-width:100px;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+th.sticky2,td.sticky2{position:sticky;left:100px;background:#0a0e1a;z-index:2;min-width:40px;max-width:50px}
+th.sticky3,td.sticky3{position:sticky;left:140px;background:#0a0e1a;z-index:2;min-width:36px;max-width:45px}
+tr.myPlayer td.sticky1,tr.myPlayer td.sticky2,tr.myPlayer td.sticky3{background:rgba(16,20,35,0.95)}
+tr:nth-child(even) td.sticky1,tr:nth-child(even) td.sticky2,tr:nth-child(even) td.sticky3{background:rgba(14,18,30,0.97)}
 </style>
 </head>
 <body>
@@ -98,6 +108,13 @@ tr.myPlayer td:first-child{border-left:3px solid #6af}
 </div>
 <input class="searchBar" id="search" placeholder="Search players..." oninput="renderTable()">
 <div class="tabs" id="tabs"></div>
+<div class="colLegend">
+<span><b>Wk Proj</b> = this week's projected pts</span>
+<span><b>Wx Adj</b> = weather-adjusted pts (↓=hurt, ↑=boosted)</span>
+<span><b>Avg</b> = actual avg pts/wk this season</span>
+<span><b>Prev Avg</b> = previous season avg pts/wk</span>
+<span><b>S Proj</b> = full season projected total</span>
+</div>
 <div class="tableWrap" id="tableWrap"><div class="loading">Loading...</div></div>
 <div id="myGames"></div>
 
@@ -753,17 +770,18 @@ var cols=[
 {key:"pos",label:"Pos"},
 {key:"team",label:"Team"},
 {key:"proj",label:"Wk Proj"},
-{key:"sproj",label:"S Proj"},
+{key:"wx",label:"Wx Adj"},
 {key:"avg",label:"Avg"}
 ];
 if(state.prevSeason)cols.push({key:"prev",label:state.prevSeason+" Avg"});
-cols.push({key:"wx",label:"Wx Adj"});
+cols.push({key:"sproj",label:"S Proj"});
 
 var h='<table><tr>';
-cols.forEach(function(c){
+cols.forEach(function(c,i){
 var arrow="";
 if(state.sortCol===c.key)arrow='<span class="arrow">'+(state.sortDir===-1?"▼":"▲")+'</span>';
-h+='<th onclick="sortCol(\''+c.key+'\')">'+c.label+arrow+'</th>';
+var sticky=i===0?' sticky1':i===1?' sticky2':i===2?' sticky3':'';
+h+='<th class="'+sticky.trim()+'" onclick="sortCol(\''+c.key+'\')">'+c.label+arrow+'</th>';
 });
 h+='</tr>';
 
@@ -796,14 +814,14 @@ adjProj=proj*(1+wxPct);
 adjProj=proj*(1-wxPct);
 }
 h+='<tr class="'+(isMine?"myPlayer":"")+'">';
-h+='<td class="pName"><span onclick="showPlayerModal(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</span></td>';
-h+='<td class="pPos">'+(p.fp?p.fp.join("/"):p.pos)+'</td>';
-h+='<td class="pTeam">'+p.team+'</td>';
+h+='<td class="pName sticky1"><span onclick="showPlayerModal(\''+name.replace(/'/g,"\\'")+'\')">'+name+'</span></td>';
+h+='<td class="pPos sticky2">'+(p.fp?p.fp.join("/"):p.pos)+'</td>';
+h+='<td class="pTeam sticky3">'+p.team+'</td>';
 h+='<td class="proj">'+proj.toFixed(1)+(wxPct>0?' <span style="color:'+(pos==="DEF"||pos==="D/ST"?"#4f4":"#f66")+';font-size:11px">→'+adjProj.toFixed(1)+'</span>':'')+'</td>';
-h+='<td class="seasonProj">'+(seasonProj?seasonProj.toFixed(0):"–")+'</td>';
+h+='<td class="wxAdj">'+(wxPct>0?((pos==="DEF"||pos==="D/ST"?"+":"-")+Math.round(wxPct*100)+'%'):"–")+'</td>';
 h+='<td class="actual">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</td>';
 if(state.prevSeason)h+='<td class="prevSeason">'+(prevAvg?prevAvg.toFixed(1):"–")+'</td>';
-h+='<td class="wxAdj">'+(wxPct>0?((pos==="DEF"||pos==="D/ST"?"+":"-")+Math.round(wxPct*100)+'%'):"–")+'</td>';
+h+='<td class="seasonProj">'+(seasonProj?seasonProj.toFixed(0):"–")+'</td>';
 h+='</tr>';
 });
 h+='</table>';
