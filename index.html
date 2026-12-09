@@ -356,22 +356,31 @@ return store;
 async function fetchSeasonProjections(season,upToWeek){
 var store={};
 for(var w=1;w<=upToWeek;w++){
+var data=null;
 try{
 var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",15000);
-if(!r.ok)continue;
-var data=await r.json();
+if(!r.ok)throw r.status;
+data=await r.json();
+}catch(e){
+try{
+var r2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+w+"?season_type=regular",15000);
+if(!r2.ok)throw r2.status;
+data=await r2.json();
+}catch(e2){
+console.warn("Season proj week "+w+" failed:",e2);
+continue;
+}
+}
 var arr=Array.isArray(data)?data:Object.values(data||{});
 arr.forEach(function(entry){
 var pid=entry.player_id;
 if(!pid)return;
 var s=entry.stats||entry;
+if(!s.pts_ppr&&!s.pts_std&&!s.pts_half_ppr&&!s.pass_yd&&!s.rush_yd&&!s.rec_yd)return;
 if(!store[pid])store[pid]={total:0,weeks:0};
 store[pid].total+=getProjPts(s);
 store[pid].weeks++;
 });
-}catch(e){
-console.warn("Season proj week "+w+" failed:",e);
-}
 }
 return store;
 }
@@ -441,6 +450,16 @@ return 0;
 }
 
 async function loadAll(){
+// One-time: clear stale empty season projection cache
+try{
+var oldKey="ffSeasonProj_"+getSeason()+"_"+state.ppr;
+var oldVal=localStorage.getItem(oldKey);
+if(oldVal){
+var parsed=JSON.parse(oldVal);
+if(!Object.keys(parsed).length)localStorage.removeItem(oldKey);
+}
+}catch(e){}
+
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading...</div>';
 document.getElementById("myGames").innerHTML="";
 
@@ -492,10 +511,18 @@ state.projections[pid]=d.stats||d;
 
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading stats & projections...</div>';
 var spCache="ffSeasonProj_"+season+"_"+state.ppr;
-var spCached=null;
+var spCacheTs="ffSeasonProjTs_"+season+"_"+state.ppr;
+var spCached=null,spCacheTs=0;
+try{spCacheTs=parseInt(localStorage.getItem(spCacheTs)||"0");}catch(e){}
 try{spCached=JSON.parse(localStorage.getItem(spCache)||"null");}catch(e){}
+if(spCached&&(!Object.keys(spCached).length||(Date.now()-spCacheTs)>21600000)){
+spCached=null;
+}
 var statsAndProj=spCached?Promise.resolve(spCached):fetchSeasonProjections(season,week).then(function(sp){
-try{localStorage.setItem(spCache,JSON.stringify(sp));}catch(e){}
+try{
+localStorage.setItem(spCache,JSON.stringify(sp));
+localStorage.setItem(spCacheTs,String(Date.now()));
+}catch(e){}
 return sp;
 });
 var results=await Promise.all([fetchSeasonStats(season,week),statsAndProj]);
@@ -738,9 +765,7 @@ h+='<div class="pmRow"><span class="pmLabel">Wk Proj Wx Adj</span><span class="p
 h+='<div class="pmRow"><span class="pmLabel">Wx ('+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph)</span><span class="pmVal" style="color:#4a4">No adj</span></div>';
 }
 }
-h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
-h+='<div class="pmRow"><span class="pmLabel">Actual Total ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonTotal?seasonTotal.toFixed(0):"–")+'</span></div>';
-h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Season Avg ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
 h+='</div>';
 
 h+='<div class="pmSec"><h4>📅 '+prev1+'</h4>';
