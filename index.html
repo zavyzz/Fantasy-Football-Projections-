@@ -360,20 +360,19 @@ var cached=JSON.parse(localStorage.getItem(cacheKey)||"null");
 if(cached)return cached;
 }catch(e){}
 var store={};
+var weeklyTotals={};
+for(var w=1;w<=4;w++){
 var data=null;
 try{
-var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/1?season_type=regular",15000);
+var r=await fetchWithTimeout("https://api.sleeper.com/projections/nfl/"+season+"/"+w+"?season_type=regular",15000);
 if(!r.ok)throw r.status;
 data=await r.json();
 }catch(e){
 try{
-var r2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/1?season_type=regular",15000);
+var r2=await fetchWithTimeout("https://api.sleeper.app/projections/nfl/"+season+"/"+w+"?season_type=regular",15000);
 if(!r2.ok)throw r2.status;
 data=await r2.json();
-}catch(e2){
-console.warn("Week 1 projections failed:",e2);
-return {};
-}
+}catch(e2){continue;}
 }
 var arr=Array.isArray(data)?data:Object.values(data||{});
 arr.forEach(function(entry){
@@ -381,7 +380,13 @@ var pid=entry.player_id;
 if(!pid)return;
 var s=entry.stats||entry;
 if(!s.pts_ppr&&!s.pts_std&&!s.pts_half_ppr&&!s.pass_yd&&!s.rush_yd&&!s.rec_yd)return;
-store[pid]={total:getProjPts(s)*18,weeks:18};
+if(!weeklyTotals[pid])weeklyTotals[pid]=0;
+weeklyTotals[pid]+=getProjPts(s);
+});
+}
+Object.keys(weeklyTotals).forEach(function(pid){
+var avgPerWeek=weeklyTotals[pid]/4;
+store[pid]={total:avgPerWeek*18,weeks:18};
 });
 try{localStorage.setItem(cacheKey,JSON.stringify(store));}catch(e){}
 return store;
@@ -452,7 +457,7 @@ return 0;
 }
 
 async function loadAll(){
-// Clear old combined cache keys
+// Clear old cache keys from previous versions
 try{
 var oldKey="ffSeasonProj_"+getSeason()+"_"+state.ppr+"_"+getWeek();
 localStorage.removeItem(oldKey);
@@ -510,7 +515,7 @@ state.projections[pid]=d.stats||d;
 
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading stats & projections...</div>';
 var statsAndProj=fetchSeasonProjections(season);
-var results=await Promise.all([fetchSeasonStats(season,week),statsAndProj]);
+var results=await Promise.all([fetchSeasonStats(season,week-1),statsAndProj]);
 state.seasonStats=results[0];
 state.seasonProjections=results[1];
 
@@ -538,7 +543,7 @@ if(h2)showPlayerModal(h2.textContent);
 
 var sb;
 try{
-sb=await fetchWithTimeout("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=2&week="+week,15000).then(r=>r.json());
+sb=await fetchWithTimeout("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="+season+"&seasontype=1&week="+week,15000).then(r=>r.json());
 }catch(e){sb={events:[]};}
 
 state.games=[];
