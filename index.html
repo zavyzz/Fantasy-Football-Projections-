@@ -452,7 +452,7 @@ return 0;
 async function loadAll(){
 // Clear stale empty season projection cache
 try{
-var oldKey="ffSeasonProj_"+getSeason()+"_"+state.ppr;
+var oldKey="ffSeasonProj_"+getSeason()+"_"+state.ppr+"_"+getWeek();
 var oldVal=localStorage.getItem(oldKey);
 if(oldVal){
 var parsed=JSON.parse(oldVal);
@@ -510,15 +510,15 @@ state.projections[pid]=d.stats||d;
 }
 
 document.getElementById("tableWrap").innerHTML='<div class="loading">Loading stats & projections...</div>';
-var spCache="ffSeasonProj_"+season+"_"+state.ppr;
-var spCacheTs="ffSeasonProjTs_"+season+"_"+state.ppr;
+var spCache="ffSeasonProj_"+season+"_"+state.ppr+"_"+week;
+var spCacheTs="ffSeasonProjTs_"+season+"_"+state.ppr+"_"+week;
 var spCached=null,spCacheTs=0;
 try{spCacheTs=parseInt(localStorage.getItem(spCacheTs)||"0");}catch(e){}
 try{spCached=JSON.parse(localStorage.getItem(spCache)||"null");}catch(e){}
 if(spCached&&(!Object.keys(spCached).length||(Date.now()-spCacheTs)>21600000)){
 spCached=null;
 }
-var statsAndProj=spCached?Promise.resolve(spCached):fetchSeasonProjections(season,week).then(function(sp){
+var statsAndProj=spCached?Promise.resolve(spCached):fetchSeasonProjections(season,week-1).then(function(sp){
 try{
 localStorage.setItem(spCache,JSON.stringify(sp));
 localStorage.setItem(spCacheTs,String(Date.now()));
@@ -768,8 +768,10 @@ h+='<div class="pmRow"><span class="pmLabel">Wx ('+Math.round(wdata.temp)+'°F, 
 h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
 h+='<div class="pmRow"><span class="pmLabel">Actual Total ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonTotal?seasonTotal.toFixed(0):"–")+'</span></div>';
 h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
-if(seasonTotal>0&&seasonProj>0){
-var pct=Math.round((seasonTotal/seasonProj)*100);
+if(seasonTotal>0&&seasonProj>0&&seasonWeeks>0){
+var projWeeks=getWeek()-1;
+var fairProj=seasonProj*(seasonWeeks/projWeeks);
+var pct=Math.round((seasonTotal/fairProj)*100);
 if(pct>100){
 h+='<div class="pmRow"><span class="pmLabel">vs Projection</span><span class="pmVal" style="color:#4f4">▲ '+pct+'%</span></div>';
 }else if(pct<100){
