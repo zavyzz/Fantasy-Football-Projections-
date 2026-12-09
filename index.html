@@ -450,7 +450,7 @@ return 0;
 }
 
 async function loadAll(){
-// One-time: clear stale empty season projection cache
+// Clear stale empty season projection cache
 try{
 var oldKey="ffSeasonProj_"+getSeason()+"_"+state.ppr;
 var oldVal=localStorage.getItem(oldKey);
@@ -765,7 +765,19 @@ h+='<div class="pmRow"><span class="pmLabel">Wk Proj Wx Adj</span><span class="p
 h+='<div class="pmRow"><span class="pmLabel">Wx ('+Math.round(wdata.temp)+'°F, '+Math.round(wdata.wd)+'mph)</span><span class="pmVal" style="color:#4a4">No adj</span></div>';
 }
 }
-h+='<div class="pmRow"><span class="pmLabel">Season Avg ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Season Projection Total</span><span class="pmVal" style="color:#f8f">'+(seasonProj?seasonProj.toFixed(0):"–")+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Actual Total ('+seasonWeeks+' wks)</span><span class="pmVal" style="color:#fc3">'+(seasonTotal?seasonTotal.toFixed(0):"–")+'</span></div>';
+h+='<div class="pmRow"><span class="pmLabel">Avg / Week</span><span class="pmVal" style="color:#fc3">'+(seasonAvg?seasonAvg.toFixed(1):"–")+'</span></div>';
+if(seasonTotal>0&&seasonProj>0){
+var pct=Math.round((seasonTotal/seasonProj)*100);
+if(pct>100){
+h+='<div class="pmRow"><span class="pmLabel">vs Projection</span><span class="pmVal" style="color:#4f4">▲ '+pct+'%</span></div>';
+}else if(pct<100){
+h+='<div class="pmRow"><span class="pmLabel">vs Projection</span><span class="pmVal" style="color:#f44">▼ '+pct+'%</span></div>';
+}else{
+h+='<div class="pmRow"><span class="pmLabel">vs Projection</span><span class="pmVal" style="color:#888">– 100%</span></div>';
+}
+}
 h+='</div>';
 
 h+='<div class="pmSec"><h4>📅 '+prev1+'</h4>';
