@@ -331,7 +331,11 @@ store[pid].weeks++;
 async function fetchSeasonStats(season,weeks){
 var statsPromises=[];
 for(var w=1;w<=weeks;w++){
-statsPromises.push(fetch("https://api.sleeper.com/stats/nfl/"+season+"/"+w+"?season_type=regular").then(r=>r.json()).catch(()=>[]));
+statsPromises.push(
+fetchWithTimeout("https://api.sleeper.com/stats/nfl/"+season+"/"+w+"?season_type=regular",15000)
+.then(r=>r.json())
+.catch(()=>[])
+);
 }
 var allWeeks=await Promise.all(statsPromises);
 var store={};
@@ -457,7 +461,7 @@ return 0;
 }
 
 async function loadAll(){
-// Clear old cache keys from previous versions
+try{
 try{
 var oldKey="ffSeasonProj_"+getSeason()+"_"+state.ppr+"_"+getWeek();
 localStorage.removeItem(oldKey);
@@ -574,6 +578,11 @@ renderTabs();
 renderTable();
 renderMyGames();
 state.loaded=true;
+
+}catch(err){
+console.error("loadAll failed:",err);
+document.getElementById("tableWrap").innerHTML='<div class="loading" style="color:#f66">⚠️ Load failed: '+err.message+'<br><br><button class="btn" onclick="loadAll()">↻ Retry</button></div>';
+}
 }
 
 async function loadAllWeather(){
@@ -591,9 +600,12 @@ var ds=game.date.toISOString().slice(0,10);
 var api=ds<today?"/v1/archive/":"/v1/forecast/";
 var wu="https://api.open-meteo.com"+api+"?latitude="+co[0]+"&longitude="+co[1]+
 "&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability,weathercode"+
-"&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date="+ds+"&end_date="+ds";
+"&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date="+ds+"&end_date="+ds;
 
-promises.push(fetch(wu).then(function(r){return r.json();}).then(function(w){
+promises.push(
+fetchWithTimeout(wu,10000)
+.then(function(r){return r.json();})
+.then(function(w){
 var hh=w.hourly;
 if(!hh)return;
 var ko=game.date.getTime();
@@ -614,9 +626,11 @@ var isCanopy=!!CANOPY[t];
 var rs=isRet?roofStatus(temp,wd,p):"";
 var sc=(isRet&&rs==="closed")?0:weatherScore(temp,wd,p);
 data[t]={temp:temp,wd:wd,wdDir:wdDir,p:p,wc:wc,rs:rs,sc:sc,isRet:isRet,isCanopy:isCanopy,game:game};
-}).catch(function(e){
+})
+.catch(function(e){
 console.warn("Weather fetch failed for "+t+":",e);
-}));
+})
+);
 });
 
 await Promise.all(promises);
