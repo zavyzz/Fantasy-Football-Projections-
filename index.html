@@ -97,12 +97,7 @@ th.sticky2,td.sticky2{position:sticky;left:100px;background:#0a0e1a;z-index:2;mi
 th.sticky3,td.sticky3{position:sticky;left:140px;background:#0a0e1a;z-index:2;min-width:36px;max-width:45px}
 tr.myPlayer td.sticky1,tr.myPlayer td.sticky2,tr.myPlayer td.sticky3{background:rgba(16,20,35,0.95)}
 tr:nth-child(even) td.sticky1,tr:nth-child(even) td.sticky2,tr:nth-child(even) td.sticky3{background:rgba(14,18,30,0.97)}
-.injBadge{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:5px;vertical-align:middle;letter-spacing:0.3px}
-.injOut{background:rgba(255,68,68,0.2);color:#f66;border:1px solid rgba(255,68,68,0.4)}
-.injDoubtful{background:rgba(255,160,0,0.2);color:#fa0;border:1px solid rgba(255,160,0,0.4)}
-.injQuestionable{background:rgba(255,220,0,0.15);color:#fd0;border:1px solid rgba(255,220,0,0.35)}
-.injIR{background:rgba(170,100,255,0.2);color:#ba68c8;border:1px solid rgba(170,100,255,0.4)}
-.injOther{background:rgba(255,68,68,0.15);color:#f88;border:1px solid rgba(255,68,68,0.3)}
+.injBadge{font-size:11px;font-weight:700;color:#f44;margin-left:4px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -178,7 +173,7 @@ var POSITIONS=["All","QB","RB","WR","TE","D/ST","K"];
 var VALID_FP=["QB","RB","WR","TE","K","DEF","D/ST"];
 var POS_COLORS={"QB":"#4fc3f7","RB":"#ff8a65","WR":"#81c784","TE":"#ba68c8","D/ST":"#ffd54f","DEF":"#ffd54f","K":"#f06292"};
 function posColor(pos){return POS_COLORS[pos]||"#aaa";}
-function injBadge(pid){var st=state.players[pid]?state.players[pid].injury_status:"";if(!st||st==="Probable")return"";var cls="injOther";var label=st;if(st==="Out")cls="injOut";else if(st==="Doubtful")cls="injDoubtful";else if(st==="Questionable")cls="injQuestionable";else if(st==="IR"||st==="PUP")cls="injIR";return'<span class="injBadge '+cls+'" title="'+st+'">'+label+'</span>';}
+function injBadge(pid){var st=state.players[pid]?state.players[pid].injury_status:"";if(!st||st==="Probable")return"";var label=st;if(st==="Out")label="O";else if(st==="Doubtful")label="D";else if(st==="Questionable")label="Q";return'<span class="injBadge" title="'+st+'">'+label+'</span>';}
 var S={"ARI":[33.53,-112.26],"ATL":[33.76,-84.40],"BAL":[39.28,-76.62],"BUF":[42.77,-78.79],"CAR":[35.23,-80.85],"CHI":[41.86,-87.62],"CIN":[39.10,-84.52],"CLE":[41.51,-81.70],"DAL":[32.75,-97.09],"DEN":[39.74,-105.02],"DET":[42.34,-83.05],"GB":[44.50,-88.06],"HOU":[29.68,-95.41],"IND":[39.76,-86.16],"JAX":[30.32,-81.64],"KC":[39.05,-94.48],"LAC":[33.95,-118.34],"LAR":[33.95,-118.34],"MIA":[25.96,-80.24],"MIN":[44.97,-93.26],"NE":[42.09,-71.26],"TEN":[36.17,-86.78],"NYG":[40.81,-74.08],"NYJ":[40.81,-74.08],"PHI":[39.90,-75.17],"PIT":[40.45,-80.00],"SEA":[47.60,-122.33],"SF":[37.40,-121.97],"TB":[27.98,-82.50],"LV":[36.09,-115.17],"NO":[29.95,-90.08],"WAS":[38.91,-76.86]};
 var FIELD_AXIS={"ARI":135,"ATL":90,"BAL":110,"BUF":7,"CAR":132,"CHI":5,"CIN":141,"CLE":119,"DAL":70,"DEN":0,"DET":90,"GB":0,"HOU":5,"IND":20,"JAX":16,"KC":135,"LAC":10,"LAR":10,"MIA":90,"MIN":90,"NE":135,"TEN":156,"NYG":167,"NYJ":167,"PHI":10,"PIT":158,"SEA":0,"SF":151,"TB":0,"LV":0,"NO":90,"WAS":119};
 var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
