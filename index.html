@@ -129,6 +129,7 @@ tr:nth-child(even) td.sticky1,tr:nth-child(even) td.sticky2,tr:nth-child(even) t
 <span class="btn" id="mineBtn" onclick="toggleMine()">⭐ Mine</span>
 <span class="btn" onclick="loadAll()">↻ Refresh</span>
 <select class="seasonSel" id="seasonSel" onchange="changeSeason()"></select>
+<select class="seasonSel" id="weekSel" onchange="loadAll()"></select>   
 </div>
 <input class="searchBar" id="search" placeholder="Search players..." oninput="renderTable()">
 <div class="tabs" id="tabs"></div>
