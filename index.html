@@ -187,7 +187,7 @@ var INDOOR={"NO":1,"DET":1,"LV":1,"MIN":1};
 var CANOPY={"LAC":1,"LAR":1};
 var RETRACTABLE={"ARI":1,"ATL":1,"DAL":1,"HOU":1,"IND":1};
 var VENUES={"ARI":"State Farm Stadium","ATL":"Mercedes-Benz Stadium","BAL":"M&T Bank Stadium","BUF":"Highmark Stadium","CAR":"Bank of America Stadium","CHI":"Soldier Field","CIN":"Paycor Stadium","CLE":"Huntington Bank Field","DAL":"AT&T Stadium","DEN":"Empower Field at Mile High","DET":"Ford Field","GB":"Lambeau Field","HOU":"NRG Stadium","IND":"Lucas Oil Stadium","JAX":"EverBank Stadium","KC":"Arrowhead Stadium","LAC":"SoFi Stadium","LAR":"SoFi Stadium","MIA":"Hard Rock Stadium","MIN":"U.S. Bank Stadium","NE":"Gillette Stadium","NO":"Caesars Superdome","NYG":"MetLife Stadium","NYJ":"MetLife Stadium","PHI":"Lincoln Financial Field","PIT":"Acrisure Stadium","SEA":"Lumen Field","SF":"Levi's Stadium","TB":"Raymond James Stadium","LV":"Allegiant Stadium","WAS":"Northwest Stadium"};
-var ESPN_TEAM_IDS={"ARI":"22","ATL":"2","BAL":"23","BUF":"24","CAR":"30","CHI":"25","CIN":"26","CLE":"27","DAL":"28","DEN":"29","DET":"12","GB":"13","HOU":"34","IND":"36","JAX":"10","KC":"31","LAC":"11","LAR":"17","MIA":"32","MIN":"14","NE":"15","NO":"39","NYG":"16","NYJ":"37","PHI":"18","PIT":"21","SF":"33","SEA":"4","TB":"35","TEN":"20","LV":"41","WAS":"19"};
+var ESPN_TEAM_IDS={"ARI":"22","ATL":"1","BAL":"33","BUF":"2","CAR":"29","CHI":"3","CIN":"4","CLE":"5","DAL":"6","DEN":"7","DET":"8","GB":"9","HOU":"34","IND":"11","JAX":"30","KC":"12","LAC":"24","LAR":"14","MIA":"15","MIN":"16","NE":"17","NO":"18","NYG":"19","NYJ":"20","PHI":"21","PIT":"23","SF":"25","SEA":"26","TB":"27","TEN":"10","LV":"13","WAS":"28"};
 function getOLRank(team,pos){var ol=state.olRanks[team];if(!ol)return null;var passW=0.7,runW=0.3;if(pos==="QB"){passW=0.8;runW=0.2;}else if(pos==="RB"){passW=0.5;runW=0.5;}var score=ol.pass*passW+ol.run*runW;return Math.round(score);}
 function getOLColor(rank){if(rank<=10)return"#4f4";if(rank<=20)return"#fc3";return"#f44";}
 var WX_MAX={qb:35,wr:30,te:22,rb:15,k:20,def:25};
@@ -228,7 +228,7 @@ try{var c=JSON.parse(localStorage.getItem(ck)||"null");if(c&&c.ts&&Date.now()-c.
 var teams=Object.keys(ESPN_TEAM_IDS);
 var results=await Promise.all(teams.map(function(t){
 return fetchWithTimeout("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/"+ESPN_TEAM_IDS[t]+"/statistics?season="+season+"&seasontype=2",12000)
-.then(function(r){if(!r.ok)throw new Error("http");return r.json();})
+.then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
 .then(function(d){
 var sacks=0,rushYds=0,rushAtt=0;
 var arr=d.statistics||[];
