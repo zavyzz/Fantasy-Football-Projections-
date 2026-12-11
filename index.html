@@ -295,7 +295,8 @@ function rosterAutocomplete(){var v=document.getElementById("rosterInput").value
 function hideModals(){state.modalPid=null;document.getElementById("settingsModal").classList.remove("show");document.getElementById("rosterModal").classList.remove("show");document.getElementById("playerModal").classList.remove("show");}
 document.querySelectorAll(".modal").forEach(function(m){m.addEventListener("click",function(e){if(e.target===m)hideModals();});});
 buildSeasonDropdown();
-loadAll();
+buildWeekDropdown();
+loadAll();   
 </script>
 </body>
 </html>   
