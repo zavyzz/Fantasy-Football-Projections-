@@ -35,3 +35,4 @@ Weather reduction is built in (QB -27%, WR -22%, TE -18%, RB -9% max).
 ## That's it
 
 One file, zero dependencies, no server. Just projections and weather.   
+All rights reserved - Zavyzz -2026 
